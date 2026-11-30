@@ -102,3 +102,7 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 
 - [Lianguo 2G5F4_10G2 V1.01](devices/LIANGUO_2G5F4_10G2_V1_01.md)
 - [SEEKER RTL-4GT-2S+ V1.03](devices/SEEKER_RTL_4GT_2S_PLUS_V1_03.md)
+
+Build-verified board profiles awaiting hardware testing
+
+- [DOTX DX-1006N](devices/DOTX_DX_1006N.md)

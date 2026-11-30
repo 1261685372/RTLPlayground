@@ -15,6 +15,12 @@
     "pcb": "PCB_K0501W_V2_0"
   },
   {
+    "machine": "DOTX_DX_1006N",
+    "friendly_name": "DOTX DX-1006N",
+    "pcb": "DOTX_DX_1006N",
+    "profile_header": "machine/DOTX_DX_1006N.h"
+  },
+  {
     "machine": "DOTX_DX_1009N",
     "friendly_name": "DOTX DX-1009N",
     "pcb": "PCB_SWTG118AS_V1_0_11430"
