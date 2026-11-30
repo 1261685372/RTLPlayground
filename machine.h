@@ -136,6 +136,8 @@ struct machine {
 	uint8_t mdi_cfg;
 	// RTL8261BE SerDes lane polarity (MMD30 0xc1) per board, 0 = no inversion
 	uint8_t rtl8261_sds_inv;
+	// Reapply SDS1 calibration on module setup and disable the lane on removal.
+	uint8_t sfp_sds1_recalibrate;
 };
 
 struct machine_runtime

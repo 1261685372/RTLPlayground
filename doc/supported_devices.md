@@ -106,3 +106,4 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 Build-verified board profiles awaiting hardware testing
 
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
+- [iKuai IK-S3009MT](devices/IK-S3009MT.md)

@@ -217,6 +217,12 @@ void handle_sfp(void) __banked
 				sfp_pins_last |= 0x01 << (sfp << 2);
 				sfp_wake_pending[sfp] = 0;
 				print_string("\n<MODULE REMOVED>  Slot: "); write_char('1' + sfp); write_char('\n');
+				if (machine.sfp_sds1_recalibrate && machine.sfp_port[sfp].sds == 1) {
+					reg_read_m(RTL837X_REG_SDS_MODES);
+					sfr_mask_data(0, 0xe0, (uint8_t)(SDS_OFF << 5));
+					sfr_mask_data(1, 0x03, SDS_OFF >> 3);
+					reg_write_m(RTL837X_REG_SDS_MODES);
+				}
 			}
 		}
 
