@@ -51,6 +51,12 @@
     "pcb": "PCB_SWTG024AS_A_V2_0_1_19650"
   },
   {
+    "machine": "GRJ_4GT_2SX",
+    "friendly_name": "GRJ-4GT-2SX",
+    "pcb": "GRJ_4GT_2SX",
+    "profile_header": "machine/GRJ_4GT_2SX.h"
+  },
+  {
     "machine": "GUANGNIANWEI_7018_2_5G",
     "friendly_name": "Guangnianwei 7018-2.5G",
     "pcb": "F7008_2_5GPOE_V1_2"
