@@ -1,0 +1,157 @@
+name: Daily firmware release
+
+on:
+  schedule:
+    - cron: '37 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Assign registered targets to build jobs
+        id: targets
+        run: |
+          matrix=$(jq -ce '
+            map(.machine) | sort
+            | if length == 0 or length != (unique | length)
+              then error("machine registry must contain unique targets")
+              else . end
+            | to_entries | group_by(.key % 8)
+            | {include: map({shard: (.[0].key % 8), targets: (map(.value) | join(" "))})}
+          ' machine/machines.json)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config bison flex libboost-dev patch bzip2 curl jq python-is-python3 libjson-c-dev zlib1g-dev
+
+      - uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: daily-sdcc-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('sdcc/*') }}
+
+      - name: Validate sources and prepare the patched compiler
+        run: |
+          make -j"$(nproc)" -C test
+          make SHELL=/bin/bash CI=1 machine_check
+
+  build:
+    name: Build firmware (group ${{ matrix.shard }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config bison flex libboost-dev patch bzip2 curl jq python-is-python3 libjson-c-dev zlib1g-dev
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: toolchain
+          key: daily-sdcc-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('sdcc/*') }}
+
+      - name: Build and verify the firmware images
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          mkdir -p output/release
+          short_sha=${GITHUB_SHA:0:12}
+          read -ra targets <<< "$TARGETS"
+          for target in "${targets[@]}"; do
+            image="output/release/rtlplayground-${short_sha}-${target}.bin"
+            make -j"$(nproc)" CI=1 DEBUG= HEALTH= MACHINE="$target" OUTPUT="$image"
+            test "$(stat -c %s "$image")" -eq 524288
+            "tools/output/$target/crc_calculator" -v "$image"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.shard }}
+          path: output/release/*.bin
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency: daily-firmware-publication
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: dist
+          merge-multiple: true
+
+      - name: Verify release contents and write changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short_sha=${GITHUB_SHA:0:12}
+          jq -er --arg rev "$short_sha" '
+            sort_by(.machine)[] | "rtlplayground-\($rev)-\(.machine).bin"
+          ' machine/machines.json > "$RUNNER_TEMP/expected-images"
+          (cd dist && printf '%s\n' *.bin | LC_ALL=C sort) > "$RUNNER_TEMP/actual-images"
+          LC_ALL=C sort -o "$RUNNER_TEMP/expected-images" "$RUNNER_TEMP/expected-images"
+          diff -u "$RUNNER_TEMP/expected-images" "$RUNNER_TEMP/actual-images"
+          (cd dist && sha256sum -- *.bin > SHA256SUMS)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("daily-"))) | .tag_name' \
+            > "$RUNNER_TEMP/published-tags"
+          previous_tag=
+          while IFS= read -r candidate; do
+            if git merge-base --is-ancestor "refs/tags/$candidate" HEAD; then
+              previous_tag=$candidate
+              break
+            fi
+          done < "$RUNNER_TEMP/published-tags"
+          if [[ -n "$previous_tag" ]]; then
+            heading="Changes since $previous_tag"
+            git log --no-merges --format='- %s (`%h`)' "refs/tags/$previous_tag"..HEAD > "$RUNNER_TEMP/changes"
+          else
+            heading="Recent changes in the first daily release"
+            git log -20 --no-merges --format='- %s (`%h`)' HEAD > "$RUNNER_TEMP/changes"
+          fi
+          {
+            printf 'Built %s firmware images from `%s`.\n\n' "$(wc -l < "$RUNNER_TEMP/actual-images")" "$GITHUB_SHA"
+            printf '## %s\n\n' "$heading"
+            if [[ -s "$RUNNER_TEMP/changes" ]]; then
+              cat "$RUNNER_TEMP/changes"
+            else
+              printf 'No source changes since the previous daily build.\n'
+            fi
+            if [[ -n "$previous_tag" ]]; then
+              printf '\n[Compare releases](%s/%s/compare/%s...%s)\n' \
+                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous_tag" "$GITHUB_SHA"
+            fi
+          } > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Publish daily firmware release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build_date=$(date -u +%Y%m%d)
+          tag="daily-$build_date-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "RTLPlayground daily $build_date" --prerelease --latest=false \
+            --notes-file "$RUNNER_TEMP/release-notes.md" dist/*
