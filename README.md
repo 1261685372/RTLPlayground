@@ -455,4 +455,4 @@ The following documents give further documentation on specific features of the R
 - [Modifications and Flash replacement](doc/mods.md)
 - [Internal RAM and the stack](doc/internal-ram.md)
 
-Lianguo and SEEKER experimental profiles: [build instructions](doc/adapted_targets.md).
+See the [build instructions for Lianguo, SEEKER and GRJ](doc/adapted_targets.md).

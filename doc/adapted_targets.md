@@ -1,4 +1,4 @@
-# Lianguo and SEEKER 4+2 build profiles
+# Lianguo, SEEKER and GRJ 4+2 build profiles
 
 These PCB revisions have four 2.5G RJ45 ports and two 10G SFP+ slots.
 Select the PCB revision rather than a similar brand or firmware label.
@@ -7,15 +7,14 @@ Select the PCB revision rather than a similar brand or firmware label.
 |---|---|---|---|
 | Lianguo 2G5F4_10G2 V1.01 | `LIANGUO_2G5F4_10G2_V1_01` | 20.8 MHz | Owner reports boot, 2.5G/10G links, LEDs, saving, software restart and power-cycle recovery |
 | Same PCB | `LIANGUO_2G5F4_10G2_V1_01_125MHZ` | 125 MHz | Boot confirmed; other checks not separately reported |
-| SEEKER RTL-4GT-2S+ V1.03 | `SEEKER_RTL_4GT_2S_PLUS_V1_03` | 20.8 MHz | Experimental; not hardware tested |
-| Same PCB | `SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ` | 125 MHz | Experimental; not hardware tested |
+| SEEKER RTL-4GT-2S+ V1.03 | `SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ` | 125 MHz | Owner reports normal operation |
+| GRJ-4GT-2SX | `GRJ_4GT_2SX` | 125 MHz | Build verified, hardware testing pending |
 
-Both frequency profiles share the respective board's port, GPIO and LED
-configuration. All four use single-IO Flash Fast Read (`0x0b`, eight dummy
+The Lianguo profiles share the same port, GPIO and LED
+configuration. These profiles use single-IO Flash Fast Read (`0x0b`, eight dummy
 cycles), preserve the boot value of the fast-SPI bit, and select nominal
-9600 8N1 UART. Timer2 retains the 200 Hz system tick at either frequency.
-The unsuffixed names select 20.8 MHz; `_125MHZ` selects 125 MHz. These
-settings apply only to these targets; existing boards retain their defaults.
+9600 8N1 UART. Timer2 retains the 200 Hz system tick. The GRJ port layout
+is inferred from the factory image and awaits physical verification.
 
 ## Build
 
@@ -24,8 +23,8 @@ With the dependencies listed in the [README](../README.md), run:
 ```sh
 make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01
 make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01_125MHZ
-make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03
 make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ
+make CI=1 MACHINE=GRJ_4GT_2SX
 ```
 
 No extra compiler define is needed. The `MACHINE` argument omits the

@@ -2,22 +2,19 @@
 
 Owner-reported model: SEEKER SKS1200-4GPY2XF; PCB `RTL-4GT-2S+ V1.03`;
 four 2.5G RJ45 ports and two 10G SFP+ slots. Flash marking: `25q16cs16`;
-the programmer backup is 2 MiB. Neither new frequency profile has been
-hardware tested. Do not identify this PCB solely by a flashed image's label.
+the programmer backup is 2 MiB. Verify the PCB silkscreen before selecting
+the build target.
 
 ## Build and startup
 
 ```sh
-make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03
-# Optional 125 MHz profile:
 make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ
 ```
 
-The unsuffixed target uses the working reference's runtime divider 3
-(20.8 MHz); `_125MHZ` selects 125 MHz. Both use nominal 9600 8N1 UART,
-a 200 Hz tick, single-IO Flash Fast Read, and the boot value of the fast-SPI
-bit. The Flash policy follows the successful Lianguo trial; OEM Flash
-read-mode control was not fully traced. See [build profiles](../adapted_targets.md).
+The target runs the management CPU at 125 MHz and uses nominal 9600 8N1
+UART, a 200 Hz tick, single-IO Flash Fast Read, and the boot value of the
+fast-SPI bit. The Flash policy follows the successful Lianguo trial.
+See the [build profiles](../adapted_targets.md).
 
 ## Reference evidence and wiring
 
@@ -53,10 +50,10 @@ No OEM image or owner-specific full-chip image is included in the repository.
 
 ## Validation status
 
-Both profiles build with SDCC 4.5 and CI=1. Generated 512 KiB images passed
-bank, linked-code, Web-resource, configuration and CRC checks. This does not
-establish hardware compatibility: boot, RJ45, both SFP slots, module EEPROM,
-LEDs, saving and restart remain to be tested with these new images.
+The 125 MHz profile builds with the repository's patched SDCC 4.6.0
+and `CI=1`. The owner reports normal operation on a previous 125 MHz
+build. Individual port speeds, module EEPROM and settings persistence
+have no separate test record for this revision.
 
 A 2 MiB Flash meets the project's Web-update capacity requirement; actual
 Flash detection, uploading and reboot remain unverified. The OEM updater's
