@@ -3294,6 +3294,7 @@ function buildPorts() {
             type: "checkbox",
             id: "pen" + i
         }), h("i")]);
+        sw.firstChild.defaultChecked = p.enabled;
         sw.firstChild.checked = p.enabled;
         tr.insertCell().appendChild(sw);
         tr.insertCell().appendChild(h("input", {
@@ -3323,6 +3324,13 @@ function portsStatus() {
         var mc = $("pmac" + i);
         if (mc) mc.textContent = parseInt(p.macs, 16) & 0x1fff;
         if (el) el.innerHTML = linkBadge(p);
+        var enabled = $("pen" + i);
+        // Follow SFP hotplug unless the switch has an unapplied edit.
+        if (p.isSFP && enabled &&
+            (enabled.checked === enabled.defaultChecked || enabled.checked === p.enabled)) {
+            enabled.defaultChecked = p.enabled;
+            enabled.checked = p.enabled;
+        }
         var sel = $("pspd" + i),
             v = p.isSFP ? 0 : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
         if (sel && v && document.activeElement !== sel) sel.value = v;
@@ -3333,7 +3341,8 @@ function applyPort(i) {
     var p = S.ports[i],
         cmds = [];
     var name = $("pname" + i).value.trim();
-    var en = $("pen" + i).checked;
+    var enabled = $("pen" + i);
+    var en = enabled.checked;
     var spd = $("pspd" + i).value;
     var mtu = parseInt($("pmtu" + i).value, 10);
     var oldName = p.name || "";
@@ -3356,11 +3365,13 @@ function applyPort(i) {
         }
         cmds.push("mtu " + p.port + " " + mtu);
     }
-    postCmds(cmds).catch(function() {});
+    postCmds(cmds).then(function() {
+        if (p.isSFP && enabled.checked === en) enabled.defaultChecked = en;
+    }).catch(function() {});
 }
 tabHooks.ports = {
     enter: function() {
-        needPorts(buildPorts)
+        needPorts(portsStatus)
     },
     status: portsStatus,
 };
