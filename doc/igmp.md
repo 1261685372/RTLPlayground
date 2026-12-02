@@ -14,19 +14,19 @@ not VLAN-aware, meaning a stream will be available in all VLANs if subscribed to
 This is not a problem in a typical home network, however. The L2-based method
 is VLAN aware, but currently not supported in the software.
 
-Although there is hardware support for IPv6/MLD-based Multicast management (i.e. intelligent
-management by the switch), the current software does not implement managing IPv6 Multicast.
-Instead, all IPv6 Multicast pakets will be flooded to all ports, just as an unmanaged
-switch would do.
+The Web interface has independent IGMP and MLD settings in the Multicast menu.
+The console accepts `igmp on|off|status` and `mld on|off|status`.
+Both settings default to off and can be saved to Flash.
 
-The current software support works by trapping IGMP packets (only v3 supported, which
-is used in the vast majority of today's networks) to the CPU of the switch which will
-update the L3 and L2 switching tables to include switch ports in a stream or remove
-them. This trapping to the CPU is also called IGMP snooping. While there is support
-in the HW to handle IGMP/MLD packets (v3 has only limited support) entirely in hardware
-and even send out reports, it is currently not understood
-how this works, and instead IGMP is handled entirely in software, which also allows
-to fully support IGMPv3 packet which are the standard in present-day networks.
+IGMP uses CPU handling for IGMPv1, IGMPv2 and IGMPv3 messages. The CPU updates
+the IPv4 forwarding table based on reports and queries.
+
+MLD enables the RTL837x ASIC's MLDv1 path and dynamic multicast-router port
+learning. The RTL8373 SDK configures MLDv1 for ASIC handling and MLDv2 for
+flooding. The firmware follows those modes and retains VLAN flooding on an
+IPv6 lookup miss. MLDv2 listener learning and source filtering require a
+separate implementation. MLDv1 forwarding behavior still needs hardware
+validation.
 
 ## IP-MC control
 The relevant registers for controlling IP-MC switching are:

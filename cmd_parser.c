@@ -2284,9 +2284,20 @@ void cmd_parser(void) __banked
 				igmp_setup();
 			else if (cmd_compare(1, "show"))
 				igmp_show();
+			else if (cmd_compare(1, "status"))
+				print_string(igmpEnabled ? "IGMP on\n" : "IGMP off\n");
 			else {
-				cmd_error("igmp on|off|show\n");
+				cmd_error("igmp on|off|show|status\n");
 			}
+		} else if (cmd_compare(0, "mld")) {
+			if (cmd_words_len == 2 && cmd_compare(1, "on"))
+				mld_set(1);
+			else if (cmd_words_len == 2 && cmd_compare(1, "off"))
+				mld_set(0);
+			else if (cmd_words_len == 2 && cmd_compare(1, "status"))
+				print_string(mld_enabled ? "MLD on\n" : "MLD off\n");
+			else
+				cmd_error("mld on|off|status\n");
 		} else if (cmd_compare(0, "mac")) {
 			parse_mac_cmd();
 		} else if (cmd_compare(0, "wol")) {

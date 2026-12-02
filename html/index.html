@@ -444,6 +444,25 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
+    <section class="tab" id="tab-igmp">
+      <div class="card"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
+        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
+        <button class="ctl pri" id="igmp-apply" data-i18n="c_apply" disabled>Apply</button>
+        <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-mld">
+      <div class="card"><h2 data-i18n="nav_mld">MLD Snooping</h2>
+        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="mld-enabled" disabled><i></i></span></label>
+        <p class="small mut" data-i18n="mld_note">MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.</p>
+        <button class="ctl pri" id="mld-apply" data-i18n="c_apply" disabled>Apply</button>
+        <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
+      </div>
+    </section>
+
     <section class="tab" id="tab-system">
       <div class="grid2">
         <div class="card"><h2 data-i18n="sy_network">Network</h2>
@@ -460,8 +479,6 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           </div>
         </div>
         <div class="card"><h2 data-i18n="sy_services">Services</h2>
-          <label class="row" style="justify-content:space-between"><span data-i18n="sy_igmp">IGMP snooping</span>
-            <span class="switch"><input type="checkbox" id="sy-igmp"><i></i></span></label>
           <fieldset id="sy-dhcp-snoop" disabled style="border:0;padding:0;margin:0 0 10px;min-width:0">
             <label class="row" style="justify-content:space-between"><span data-i18n="sy_dhcp_snoop">DHCP snooping</span>
               <span class="switch"><input type="checkbox" id="sy-dhcp-snoop-on"><i></i></span></label>

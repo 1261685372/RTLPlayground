@@ -15,6 +15,10 @@
 #define IGMP_V3_TO_EXCLUDE	4
 #define IGMP_V3_ALLOW_NEW	5
 
+extern __xdata uint8_t igmpEnabled;
+extern __xdata uint8_t mld_enabled;
+
+void mld_set(uint8_t enabled) __banked;
 void igmp_setup(void) __banked;
 void igmp_enable(void) __banked;
 void igmp_router_port_set(uint16_t pmask) __banked;

@@ -1810,6 +1810,7 @@ void main(void)
 	trap_init();
 	vlan_setup();
 	port_l2_setup();
+	mld_enabled = 0;
 	igmp_setup();
 	bandwidth_setup();
 	uip_init();

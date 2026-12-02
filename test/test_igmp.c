@@ -28,7 +28,8 @@ void print_sfr_data(void) { }
 
 static int tbl_writes;
 static uint8_t cap_b[4], cap_c[4];
-static uint32_t lm_act;
+static uint32_t lm_act, ipv6_lm_act, protocol_actions;
+static uint8_t mld_engine;
 void reg_read_m(uint16_t reg) { (void)reg; memset(sfr_data, 0, sizeof(sfr_data)); }
 void reg_write_m(uint16_t reg) { (void)reg; }
 void reg_write(uint16_t reg)
@@ -37,6 +38,10 @@ void reg_write(uint16_t reg)
 		tbl_writes++;
 	if (reg == RTL837X_IPV4_PORT_MC_LM_ACT)
 		lm_act = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) | ((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
+	if (reg == RTL837X_IPV6_PORT_MC_LM_ACT)
+		ipv6_lm_act = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) | ((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
+	if (reg == RTL837X_IGMP_PORT_CFG + (MACHINE_MIN_PORT << 2))
+		protocol_actions = ((uint16_t)SFR_DATA_8 << 8 | SFR_DATA_0) & 0x3ff;
 	if (reg == RTL837x_TBL_DATA_IN_B) {
 		cap_b[0] = SFR_DATA_24; cap_b[1] = SFR_DATA_16; cap_b[2] = SFR_DATA_8; cap_b[3] = SFR_DATA_0;
 	}
@@ -45,8 +50,16 @@ void reg_write(uint16_t reg)
 	}
 }
 static int lut = -1;
-void reg_bit_set(uint16_t reg, char bit) { if (reg == RTL837X_L2_CTRL && bit == L2_CTRL_LUT_IPMC_HASH) lut = 1; }
-void reg_bit_clear(uint16_t reg, char bit) { if (reg == RTL837X_L2_CTRL && bit == L2_CTRL_LUT_IPMC_HASH) lut = 0; }
+void reg_bit_set(uint16_t reg, char bit)
+{
+	if (reg == RTL837X_L2_CTRL && bit == L2_CTRL_LUT_IPMC_HASH) lut = 1;
+	if (reg == RTL837X_IGMP_CTRL && bit == IGMP_MLD_ENABLE) mld_engine = 1;
+}
+void reg_bit_clear(uint16_t reg, char bit)
+{
+	if (reg == RTL837X_L2_CTRL && bit == L2_CTRL_LUT_IPMC_HASH) lut = 0;
+	if (reg == RTL837X_IGMP_CTRL && bit == IGMP_MLD_ENABLE) mld_engine = 0;
+}
 
 static uint16_t pvid[16];
 uint16_t port_pvid_get(uint8_t port) { return pvid[port]; }
@@ -536,6 +549,27 @@ int main(int argc, char **argv)
 	      == HTONS(PORT_BIT(7)) && lm_act == LOOKUP_MISS_DROP_9, "querier behind a LAG: the other member keeps it");
 	link_up = 0x3ff;
 	lag_members[2] = 0;
+
+	igmp_setup();
+	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V1_FLOOD | MLD_V2_FLOOD) && lut == 0,
+	      "IGMP and both MLD versions flood by default");
+	mld_set(1);
+	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V2_FLOOD) && mld_engine && lut == 1 &&
+	      lm_act == LOOKUP_MISS_FLOOD && ipv6_lm_act == LOOKUP_MISS_FLOOD,
+	      "MLD alone enables the v1 ASIC path with unknown IPv6 flooding");
+	igmp_enable();
+	CHECK(protocol_actions == (IGMP_TRAP | MLD_V2_FLOOD) && mld_engine && lut == 1,
+	      "enabling IGMP preserves the MLD path");
+	igmp_setup();
+	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V2_FLOOD) && mld_engine && lut == 1,
+	      "disabling IGMP preserves the MLD path");
+	igmp_enable();
+	build(6, all_hosts, IGMP_QUERY, none);
+	igmp_packet_handler();
+	mld_set(0);
+	CHECK(protocol_actions == (IGMP_TRAP | MLD_V1_FLOOD | MLD_V2_FLOOD) && !mld_engine &&
+	      lut == 1 && lm_act == LOOKUP_MISS_DROP_9,
+	      "disabling MLD preserves an active IPv4 querier and lookup");
 
 	if (fails) {
 		printf("test_igmp: %d FAILED\n", fails);

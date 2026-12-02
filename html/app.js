@@ -331,7 +331,10 @@ var LANG = {
         sy_static: "Static",
         sy_dhcp_t: "Request address via DHCP",
         sy_services: "Services",
-        sy_igmp: "IGMP snooping",
+        nav_multicast: "Multicast",
+        mld_note: "MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_dhcp_snoop: "DHCP snooping",
         sy_dhcp_trust: "Trusted ports",
         sy_dhcp_trust_required: "Select the port connected to the DHCP server.",
@@ -685,7 +688,9 @@ var LANG = {
         sy_static: "静的",
         sy_dhcp_t: "DHCP でアドレスを取得",
         sy_services: "サービス",
-        sy_igmp: "IGMP スヌーピング",
+        nav_multicast: "マルチキャスト",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "サーバー IP",
         sy_server: "サーバー",
         sy_port: "ポート",
@@ -1096,7 +1101,10 @@ var LANG = {
         sy_static: "静态",
         sy_dhcp_t: "通过 DHCP 获取地址",
         sy_services: "服务",
-        sy_igmp: "IGMP 侦听",
+        nav_multicast: "组播",
+        mld_note: "MLDv1 使用硬件侦听。MLDv2 报告和未知 IPv6 组播流量按 VLAN 泛洪。",
+        nav_igmp: "IGMP 侦听",
+        nav_mld: "MLD 侦听",
         sy_dhcp_snoop: "DHCP 侦听",
         sy_dhcp_trust: "可信端口",
         sy_dhcp_trust_required: "请选择连接 DHCP 服务器的端口。",
@@ -1449,7 +1457,9 @@ var LANG = {
         sy_static: "Estática",
         sy_dhcp_t: "Solicitar dirección mediante DHCP",
         sy_services: "Servicios",
-        sy_igmp: "IGMP snooping",
+        nav_multicast: "Multidifusión",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "IP del servidor",
         sy_server: "Servidor",
         sy_port: "Puerto",
@@ -1915,7 +1925,9 @@ var LANG = {
         sy_static: "Statique",
         sy_dhcp_t: "Aquérir l'adresse via le protocole DHCP",
         sy_services: "Services",
-        sy_igmp: "Surveillance IGMP",
+        nav_multicast: "Multidiffusion",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "IP du serveur...",
         sy_server: "Serveur",
         sy_port: "Port",
@@ -2323,7 +2335,9 @@ var LANG = {
         sy_static: "Statisch",
         sy_dhcp_t: "Adresse per DHCP beziehen",
         sy_services: "Dienste",
-        sy_igmp: "IGMP Snooping",
+        nav_multicast: "Multicast",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "Server-IP",
         sy_server: "Server",
         sy_port: "Port",
@@ -2633,7 +2647,7 @@ var CONF_CMDS = [
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+guard\s+(none|bpdu|root)$/,
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+filter\s+(on|off)$/,
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+p2p\s+(auto|on|off)$/,
-    /^igmp\s+(on|off)$/,
+    /^(igmp|mld)\s+(on|off)$/,
     /^mtu\s+\d+\s+\d+$/,
     /^l2\s+aging\s+\d+$/,
     /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
@@ -2762,6 +2776,10 @@ function confirmModal(title, detail, onok) {
 }
 
 var NAV_GROUPS = {
+    multicast: {
+        icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z",
+        labelKey: "nav_multicast"
+    },
     tools: {
         icon: "M14 3l7 7-3 3-7-7zM3 18l6-6 3 3-6 6H3z",
         labelKey: "nav_tools"
@@ -2817,8 +2835,14 @@ var TABS = [{
         icon: "M4 18a8 8 0 0116 0M12 18l4-6"
     },
     {
-        id: "system",
-        icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18"
+        id: "igmp",
+        icon: "M4 6h16M4 12h12M4 18h8",
+        group: "multicast"
+    },
+    {
+        id: "mld",
+        icon: "M4 6h16M4 12h12M4 18h8",
+        group: "multicast"
     },
     {
         id: "wol",
@@ -2829,6 +2853,10 @@ var TABS = [{
         id: "ping",
         icon: "M3 12h4l3-7 4 14 3-7h4",
         group: "tools"
+    },
+    {
+        id: "system",
+        icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18"
     },
     {
         id: "fw",
@@ -5182,16 +5210,12 @@ function dnsLoad() {
 }
 
 function cfgParseKnown(txt) {
-    var igmp = false,
-        syslog = false;
+    var syslog = false;
     txt.split(/\r?\n/).forEach(function(l) {
         l = l.trim();
-        if (/^igmp on$/.test(l)) igmp = true;
-        if (/^igmp off$/.test(l)) igmp = false;
         if (/^syslog on$/.test(l)) syslog = true;
         if (/^syslog off$/.test(l)) syslog = false;
     });
-    $("sy-igmp").checked = igmp;
     $("sy-syslog").checked = syslog;
 }
 function syModeUi() {
@@ -5241,12 +5265,45 @@ $("sy-apply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
-$("sy-igmp").addEventListener("change", function() {
-    var el = this;
-    postCmd("igmp " + (el.checked ? "on" : "off")).catch(function() {
-        el.checked = !el.checked
+["igmp", "mld"].forEach(function(protocol) {
+    var input = $(protocol + "-enabled");
+    var apply = $(protocol + "-apply");
+    var busy = false;
+
+    function update(command) {
+        if (busy) return;
+        busy = input.disabled = apply.disabled = true;
+        var readable = false;
+        var status = protocol + " status";
+        var request = command ? postCmd(command) : Promise.resolve();
+        request.catch(function(error) {
+            toast(error.message, "err");
+        }).then(function() {
+            return postCmd(status, true);
+        }).then(function(response) {
+            var value = response.body.trim();
+            var name = protocol.toUpperCase();
+            if (value !== name + " on" && value !== name + " off")
+                throw new Error(t("t_failed", {c: status}));
+            input.checked = value === name + " on";
+            readable = true;
+        }).catch(function(error) {
+            toast(error.message, "err");
+        }).finally(function() {
+            busy = false;
+            input.disabled = !readable;
+            apply.disabled = true;
+        });
+    }
+
+    input.addEventListener("change", function() { apply.disabled = false; });
+    apply.addEventListener("click", function() {
+        update(protocol + (input.checked ? " on" : " off"));
     });
+    $(protocol + "-refresh").addEventListener("click", function() { update(); });
+    tabHooks[protocol] = {enter: function() { update(); }};
 });
+
 $("sy-syslog").addEventListener("change", function() {
     var cmds = [],
         el = this;
@@ -5486,7 +5543,7 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
 var CONF_TOGGLE = [/^(dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];

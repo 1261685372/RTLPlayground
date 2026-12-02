@@ -20,7 +20,7 @@
 #include "machine.h"
 
 extern __code const struct machine machine;
-extern __xdata uint8_t igmpEnabled;
+__xdata uint8_t mld_enabled;
 
 #include "uip.h"
 #include "uip_arp.h"
@@ -113,69 +113,72 @@ struct igmp_out {
 #define IGMP_O ((__xdata struct igmp_out *)&uip_buf[RTL_FRAME_DESC_SIZE])
 
 
+static void multicast_port_config(void)
+{
+	__xdata uint32_t config = IGMP_MAX_GROUP | IGMP_PROTOCOL_ENABLE | MLD_V2_FLOOD;
+	config |= igmpEnabled ? IGMP_TRAP : IGMP_FLOOD;
+	if (!mld_enabled)
+		config |= MLD_V1_FLOOD;
+
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (machine.log_to_phys_port[port] != NOP)
+			REG_SET(RTL837X_IGMP_PORT_CFG + ((uint16_t)port << 2), config);
+	}
+}
+
 static void igmp_filter(void)
 {
 	__xdata uint32_t act = LOOKUP_MISS_FLOOD;
 
 	if (igmp_rports) {
 		act = machine_detected.isRTL8373 ? LOOKUP_MISS_DROP_9 : LOOKUP_MISS_DROP_6;
-		reg_bit_set(RTL837X_L2_CTRL, L2_CTRL_LUT_IPMC_HASH);
-	} else {
-		reg_bit_clear(RTL837X_L2_CTRL, L2_CTRL_LUT_IPMC_HASH);
 	}
+	if (igmp_rports || mld_enabled)
+		reg_bit_set(RTL837X_L2_CTRL, L2_CTRL_LUT_IPMC_HASH);
+	else
+		reg_bit_clear(RTL837X_L2_CTRL, L2_CTRL_LUT_IPMC_HASH);
 	REG_SET(RTL837X_IPV4_PORT_MC_LM_ACT, act);
 }
 
 
 void igmp_setup(void) __banked
 {
-	uint8_t i;
 	print_string("igmp_setup called\n");
 	igmpEnabled = 0;
 	igmp_rports = 0;
-	// For now, forward all unkown IP-MC pkts (2 bits per port. 00: flood via floodmask, 01: drop, 10: trap, 11: to rport)
-	REG_SET(RTL837X_IPV4_PORT_MC_LM_ACT, LOOKUP_MISS_FLOOD);
+	igmp_filter();
 	REG_SET(RTL837X_IPV6_PORT_MC_LM_ACT, LOOKUP_MISS_FLOOD);
 
-	// Define ports where unknown MC addresses are flooded to:
-	uint16_t mask = PMASK_6;
-	if (machine_detected.isRTL8373)
-		mask = PMASK_9;
+	uint16_t mask = machine_detected.isRTL8373 ? PMASK_9 : PMASK_6;
 	REG_SET(RTL837X_IPV4_UNKN_MC_FLD_PMSK, mask);
 	REG_SET(RTL837X_IPV6_UNKN_MC_FLD_PMSK, mask);
+	multicast_port_config();
+}
 
-	reg_bit_clear(RTL837X_L2_CTRL, L2_CTRL_LUT_IPMC_HASH);
+void mld_set(uint8_t enabled) __banked
+{
+	if (mld_enabled == enabled)
+		return;
+	mld_enabled = enabled;
+	multicast_port_config();
+	if (enabled) {
+		/* Allow dynamic router-port learning without changing the static mask. */
+		uint16_t ports = machine_detected.isRTL8373 ? PMASK_9 : PMASK_6;
+		reg_read_m(RTL837X_IGMP_ROUTER_PORT);
+		sfr_data[0] = (sfr_data[0] & 0xfc) | (ports >> 8);
+		sfr_data[1] = ports;
+		reg_write_m(RTL837X_IGMP_ROUTER_PORT);
 
-	/* Configure per-port IGMP operations when protocol messages are received
-	 * bits 0-9 enable MC protocol snooping
-	 * bit 10: Enable dynamic router port learning
-	 * bit 11: Enable MRP (Multicast Routing Protocol)
-	 * bit 12: Allow fast leave
-	 * bit 13: Allow IGMP reporting
-	 * bit 14: Allow queries
-	 * bits 16-24 configure max MC group used by that port.
-	 * Operations for IGMP packets are:
-	 * 00: handle in HW by ASIC
-	 * 01: flood
-	 * 10: trap
-	 * 11: drop
-	 * Bits 0-1: IGMPv1, 2-3: IGMPv2, 4-5: IGMPv3, 6-7: MLDv1 (for IPv6), 8-9: MLDv2
-	 * For now the IGMP protocols are flooded (01), MLD which MAC-based is handled by ASIC
-	 * All messages are allowed and maximum MC group is 0xff
-	 */
-	for (i = 0; i <= MACHINE_MAX_PORT; i++) {
-		if (machine.log_to_phys_port[i] != NOP)
-			REG_SET(RTL837X_IGMP_PORT_CFG + (i << 2), IGMP_MAX_GROUP | IGMP_PROTOCOL_ENABLE | IGMP_FLOOD);
-	}
-
-/*	// Allow all physical ports to be dynamic router ports
-	reg_read_m(RTL837X_IGMP_ROUTER_PORT);
-	if (machine_detected.isRTL8373) {
-		REG_WRITE(RTL837X_IGMP_ROUTER_PORT, PMASK_9 >> 8, PMASK_9 & 0xff, sfr_data[1], sfr_data[0]);
+		/* The RTL8373 SDK routes ASIC-handled reports to multicast routers. */
+		reg_read_m(RTL837X_IGMP_CTRL);
+		sfr_data[2] = (sfr_data[2] & 0x3f) | 0x40;
+		reg_write_m(RTL837X_IGMP_CTRL);
+		igmp_filter();
+		reg_bit_set(RTL837X_IGMP_CTRL, IGMP_MLD_ENABLE);
 	} else {
-		REG_WRITE(RTL837X_IGMP_ROUTER_PORT, PMASK_6 >> 8, PMASK_6 & 0xff, sfr_data[1], sfr_data[0]);
+		reg_bit_clear(RTL837X_IGMP_CTRL, IGMP_MLD_ENABLE);
+		igmp_filter();
 	}
-*/
 }
 
 
@@ -189,11 +192,7 @@ void igmp_enable(void) __banked
 
 	igmp_filter();
 
-	// Configure per-port IGMP configuration, bits 0-10 enable MC protocol snooping,
-	// bits 16-24 configure max MC group used by that port. Trap to CPU (10)
-	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
-		REG_SET(RTL837X_IGMP_PORT_CFG + (i << 2), IGMP_MAX_GROUP | IGMP_PROTOCOL_ENABLE | IGMP_TRAP);
-	}
+	multicast_port_config();
 }
 
 
