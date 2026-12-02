@@ -50,7 +50,7 @@ port fills in the address and the lease time, and the entry is removed when the
 lease runs out, on a NAK, a RELEASE or a DECLINE, or when a pending entry sees
 no ACK within 60 seconds. The remaining lease is shown in seconds, minutes,
 hours or days, and as `infinite` when the ACK carries no lease time. The table
-holds 16 entries; a request from a further client is not recorded until an
+holds 32 entries. A request from a further client is not recorded until an
 entry is free. It is not saved, and turning snooping off clears it. It is the groundwork for IP source guard and dynamic
 ARP inspection, which do not exist yet.
 

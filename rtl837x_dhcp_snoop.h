@@ -9,7 +9,7 @@
 #define DHCP_SERVER_PORT	67
 #define DHCP_CLIENT_PORT	68
 
-#define DHCP_BIND_MAX		16
+#define DHCP_BIND_MAX		32
 #define DHCP_BIND_FREE		0
 #define DHCP_BIND_PENDING	1
 #define DHCP_BIND_BOUND		2
