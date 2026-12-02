@@ -148,6 +148,28 @@ static void t_l2(void)
 	CHECK(count("\"mac\":") == 4 && count("44:03") == 2, "and still finds all three before repeating 0x8f0");
 }
 
+static void t_l2_delete_protection(void)
+{
+	printf("[test] /l2_del.json protects static entries and stale indices\n");
+	hw_reset();
+	put(0x010, 1, 1, CPU_LOGICAL_PORT, true);
+	put(0x020, 2, 1, 4, true);
+	put(0x030, 3, 1, 4, false);
+	put(0x040, 4, 1, CPU_LOGICAL_PORT, false);
+	out_reset();
+	l2_delete(0x010);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "static CPU entry is protected");
+	out_reset();
+	l2_delete(0x020);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "static user entry is protected");
+	out_reset();
+	l2_delete(0x025);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "stale index cannot delete the next entry");
+	out_reset();
+	l2_delete(0x040);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "learned CPU entry is protected");
+}
+
 /* Walk the table the way the page does: ask for the index after the last
  * entry of each page until an index comes back that was seen before. */
 static void t_l2_page(void)
@@ -306,6 +328,7 @@ int main(void)
 	t_vlan();
 	t_vlanlist();
 	t_l2();
+	t_l2_delete_protection();
 	t_l2_page();
 	t_dhcp_bindings();
 	t_dhcp_snoop_status();

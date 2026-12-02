@@ -556,8 +556,16 @@ void l2_delete(uint16_t idx)
 	do {
 		reg_read(RTL837X_TBL_CTRL);
 	} while (SFR_DATA_0 & 0x1);
+	reg_read_m(RTL837x_TBL_DATA_0);
+	uint16_t found = ((uint16_t)(sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+	reg_read_m(RTL837x_L2_DATA_OUT_C);
+	if (found != idx || (sfr_data[1] & 1)) {
+		str_code_to_html("0}");
+		return;
+	}
+	uint8_t port = (sfr_data[3] & 3) << 2;
 	reg_read_m(RTL837x_L2_DATA_OUT_B);
-	if (!(SFR_DATA_24 & 0x20)) {
+	if (!(SFR_DATA_24 & 0x20) || (port | (sfr_data[0] >> 6)) == CPU_LOGICAL_PORT) {
 		char_to_html('0');
 	} else {
 		__bit is_our_mac_addr = uip_ethaddr.addr[0] == SFR_DATA_8 && uip_ethaddr.addr[1] == SFR_DATA_0;

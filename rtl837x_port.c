@@ -970,20 +970,64 @@ bool port_ingress_vlan_filter_get(uint8_t port) __banked
 
 // C1 bit 0: static (no aging); age at C3[4:2] must be non-zero or the
 // entry is invisible to lookup
-static void l2_mgmt_entry_fill(__xdata uint8_t *mac, __xdata uint16_t vlan)
+static void l2_static_entry_fill(__xdata uint8_t *mac, uint16_t vlan, uint8_t port) __reentrant
 {
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, mac[2], mac[3], mac[4], mac[5]);
-	REG_WRITE(RTL837x_TBL_DATA_IN_B, 0x20 | ((CPU_LOGICAL_PORT & 0x3) << 6) | (vlan >> 8),
+	REG_WRITE(RTL837x_TBL_DATA_IN_B, 0x20 | ((port & 0x3) << 6) | (vlan >> 8),
 		  vlan & 0xff, mac[0], mac[1]);
-	REG_WRITE(RTL837x_TBL_DATA_IN_C, 0x00, 0x01, 0x00, (7 << 2) | (CPU_LOGICAL_PORT >> 2));
+	REG_WRITE(RTL837x_TBL_DATA_IN_C, 0x00, 0x01, 0x00, (7 << 2) | (port >> 2));
 }
 
-static void l2_mgmt_tbl_prepare(void)
+static void l2_static_tbl_prepare(void)
 {
 	reg_read_m(RTL837x_TBL_DATA_0);
 	sfr_data[2] &= 0x3f;
 	sfr_data[1] &= 0xf8;
 	reg_write_m(RTL837x_TBL_DATA_0);
+}
+
+static uint8_t l2_static_port(void)
+{
+	l2_static_tbl_prepare();
+	REG_WRITE(RTL837X_TBL_CTRL, 0, 0, TBL_L2_UNICAST, TBL_EXECUTE);
+	wait_table_ready();
+	reg_read_m(RTL837x_TBL_DATA_0);
+	if (!(sfr_data[2] & 0x10))
+		return NOP;
+
+	reg_read_m(RTL837x_L2_DATA_OUT_B);
+	uint8_t port = sfr_data[0] >> 6;
+	reg_read_m(RTL837x_L2_DATA_OUT_C);
+	if (!(sfr_data[1] & 1))
+		return NOP;
+	return port | ((sfr_data[3] & 3) << 2);
+}
+
+bool port_l2_static(__xdata uint8_t *mac, uint16_t vlan, uint8_t port, bool remove_entry) __banked __reentrant
+{
+	if (!MACHINE_PORT_VALID(port) || port == CPU_LOGICAL_PORT ||
+	    !memcmp(mac, uip_ethaddr.addr, 6))
+		return false;
+
+	wait_table_ready();
+	l2_static_entry_fill(mac, vlan, port);
+	uint8_t current = l2_static_port();
+	if (current == CPU_LOGICAL_PORT)
+		return false;
+	if (remove_entry) {
+		/* Ignore entries already removed or replaced by dynamic learning. */
+		if (current != port)
+			return true;
+		reg_read_m(RTL837x_TBL_DATA_0);
+		sfr_data[1] |= 0x04;
+		reg_write_m(RTL837x_TBL_DATA_0);
+		REG_WRITE(RTL837X_TBL_CTRL, sfr_data[2] & 0x0f, sfr_data[3], TBL_L2_UNICAST, TBL_WRITE | TBL_EXECUTE);
+	} else {
+		l2_static_tbl_prepare();
+		REG_WRITE(RTL837X_TBL_CTRL, 0, 0, TBL_L2_UNICAST, TBL_WRITE | TBL_EXECUTE);
+	}
+	wait_table_ready();
+	return (l2_static_port() == port) != remove_entry;
 }
 
 /** Pin the management MAC to the CPU port; remove_entry deletes it */
@@ -995,8 +1039,8 @@ void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bo
 	// VLAN 1; clients in other VLANs keep their learned entry and age as before
 	if (!vlan)
 		vlan = 1;
-	l2_mgmt_entry_fill(mac, vlan);
-	l2_mgmt_tbl_prepare();
+	l2_static_entry_fill(mac, vlan, CPU_LOGICAL_PORT);
+	l2_static_tbl_prepare();
 	if (remove_entry) {
 		// a search miss returns index 0, not a slot
 		REG_WRITE(RTL837X_TBL_CTRL, 0x00, 0x00, TBL_L2_UNICAST, TBL_EXECUTE);

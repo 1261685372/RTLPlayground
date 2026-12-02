@@ -524,14 +524,14 @@ static void parse_ping(void)
 	cmd_error("Ping: busy or invalid target/count (ping ip|host <target> <count> or ping stop)\n");
 }
 
-static uint8_t wol_mac_is_unicast(void)
+static uint8_t parsed_mac_is_unicast(void)
 {
 	return !(mac_parse_result[0] & 1) &&
 	       (mac_parse_result[0] | mac_parse_result[1] | mac_parse_result[2] |
 	        mac_parse_result[3] | mac_parse_result[4] | mac_parse_result[5]);
 }
 
-static uint8_t wol_number(uint8_t word, uint16_t max) __reentrant
+static uint8_t cmd_word_number(uint8_t word, uint16_t max) __reentrant
 {
 	uint8_t idx = cmd_words_b[word];
 	uint8_t len = atoi_short(idx);
@@ -565,13 +565,26 @@ static void wol_schedule_show(void) __reentrant
 	}
 }
 
+static uint8_t hex_word_length(const __xdata uint8_t *word, uint8_t max) __reentrant
+{
+	uint8_t len = 0;
+	while (word[len] && word[len] != ' ') {
+		uint8_t c = word[len];
+		if (len == max ||
+		    !((c >= '0' && c <= '9') || ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')))
+			return 0;
+		len++;
+	}
+	return (len & 1) ? 0 : len;
+}
+
 static void parse_wol_schedule(void) __reentrant
 {
 	if (cmd_words_len == 2) {
 		wol_schedule_show();
 		return;
 	}
-	if (!wol_number(2, WOL_HOST_MAX) || !atoi_results_short)
+	if (!cmd_word_number(2, WOL_HOST_MAX) || !atoi_results_short)
 		goto invalid;
 
 	__xdata struct wol_host *host = &wol_hosts[atoi_results_short - 1];
@@ -586,33 +599,26 @@ static void parse_wol_schedule(void) __reentrant
 		cmd_error("Invalid MAC address\n");
 		return;
 	}
-	if (!wol_mac_is_unicast()) {
+	if (!parsed_mac_is_unicast()) {
 		cmd_error("Wake-on-LAN needs a unicast MAC address\n");
 		return;
 	}
 
 	uint16_t minute = WOL_NO_TIME;
 	if (!cmd_compare(3, "off")) {
-		if (!wol_number(3, 1439))
+		if (!cmd_word_number(3, 1439))
 			goto invalid;
 		minute = atoi_results_short;
 	}
 	uint16_t vlan = WOL_MANAGEMENT_VLAN;
 	if (!cmd_compare(5, "auto")) {
-		if (!wol_number(5, 4094))
+		if (!cmd_word_number(5, 4094))
 			goto invalid;
 		vlan = atoi_results_short;
 	}
 	__xdata uint8_t *name = cmd_buffer + cmd_words_b[6];
-	uint8_t len = 0;
-	while (name[len] && name[len] != ' ') {
-		uint8_t c = name[len];
-		if (len == WOL_NAME_HEX_MAX ||
-		    !((c >= '0' && c <= '9') || ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')))
-			goto invalid;
-		len++;
-	}
-	if (!len || (len & 1))
+	uint8_t len = hex_word_length(name, WOL_NAME_HEX_MAX);
+	if (!len)
 		goto invalid;
 
 	if (host->minute != minute || memcmp(host->mac, mac_parse_result, 6))
@@ -644,7 +650,7 @@ void parse_wol(void)
 		cmd_error("Invalid MAC address\n");
 		return;
 	}
-	if (!wol_mac_is_unicast()) {
+	if (!parsed_mac_is_unicast()) {
 		cmd_error("Wake-on-LAN needs a unicast MAC address\n");
 		return;
 	}
@@ -1266,6 +1272,101 @@ void parse_port(void)
 	}
 }
 
+
+#define STATIC_L2_MAX 16
+#define STATIC_L2_NAME_HEX_MAX 80
+
+static __xdata struct static_l2_entry {
+	uint16_t vlan;
+	uint8_t mac[6];
+	uint8_t port;
+	char name_hex[STATIC_L2_NAME_HEX_MAX + 1];
+} static_l2_entries[STATIC_L2_MAX];
+
+static void show_static_l2(void) __reentrant
+{
+	print_string("Static MAC entries\n");
+	for (uint8_t i = 0; i < STATIC_L2_MAX; i++) {
+		__xdata struct static_l2_entry *entry = &static_l2_entries[i];
+		if (!entry->vlan)
+			continue;
+		print_string("l2 static ");
+		itoa_short(i + 1); write_char(' ');
+		itoa_short(entry->vlan); write_char(' ');
+		print_mac(entry->mac); write_char(' ');
+		itoa_short(machine.log_to_phys_port[entry->port]);
+		if (entry->name_hex[0]) {
+			print_string(" name=");
+			print_string_x(entry->name_hex);
+		}
+		write_char('\n');
+	}
+}
+
+static void parse_static_l2(void) __reentrant
+{
+	if (cmd_words_len == 2) {
+		show_static_l2();
+		return;
+	}
+	if (!cmd_word_number(2, STATIC_L2_MAX) || !atoi_results_short)
+		goto invalid;
+
+	__xdata struct static_l2_entry *entry = &static_l2_entries[atoi_results_short - 1];
+	if (cmd_words_len == 4 && cmd_compare(3, "delete")) {
+		if (entry->vlan && !port_l2_static(entry->mac, entry->vlan, entry->port, true))
+			goto hardware_error;
+		entry->vlan = 0;
+		return;
+	}
+	if ((cmd_words_len != 6 && cmd_words_len != 7) || !cmd_word_number(3, 4094) || !atoi_results_short)
+		goto invalid;
+	uint16_t vid = atoi_results_short;
+	if (!parse_mac(cmd_words_b[4]) || !parsed_mac_is_unicast() ||
+	    !memcmp(mac_parse_result, uip_ethaddr.addr, 6) || !cmd_parse_port_separator(cmd_words_b[5]))
+		goto invalid;
+	uint8_t port = atoi_results_u8;
+	__xdata uint8_t *name = 0;
+	uint8_t len = 0;
+	if (cmd_words_len == 7) {
+		__xdata uint8_t *arg = cmd_buffer + cmd_words_b[6];
+		if (arg[0] == 'n' && arg[1] == 'a' && arg[2] == 'm' && arg[3] == 'e' && arg[4] == '=') {
+			name = arg + 5;
+			len = hex_word_length(name, STATIC_L2_NAME_HEX_MAX);
+			if (!len)
+				goto invalid;
+		} else if (!parse_ip(cmd_words_b[6])) {
+			goto invalid;
+		}
+		/* Older startup configs may include an IPv4 display value. */
+	}
+	if (entry->vlan && (entry->vlan != vid || memcmp(entry->mac, mac_parse_result, 6)))
+		goto duplicate;
+	for (uint8_t i = 0; i < STATIC_L2_MAX; i++) {
+		__xdata struct static_l2_entry *other = &static_l2_entries[i];
+		if (other != entry && other->vlan == vid && !memcmp(other->mac, mac_parse_result, 6))
+			goto duplicate;
+	}
+
+	if (!port_l2_static(mac_parse_result, vid, port, false))
+		goto hardware_error;
+	entry->vlan = vid;
+	entry->port = port;
+	memcpy(entry->mac, mac_parse_result, 6);
+	if (len)
+		memcpy(entry->name_hex, name, len);
+	entry->name_hex[len] = 0;
+	return;
+
+duplicate:
+	cmd_error("Use one static entry per MAC and VLAN. Delete the entry before changing its key.\n");
+	return;
+hardware_error:
+	cmd_error("Could not update the ASIC static MAC table\n");
+	return;
+invalid:
+	cmd_error("l2 static [slot <vlan> <unicast-mac> <port> [name=<hex>] | slot delete]\n");
+}
 
 static void parse_l2_aging(void) __reentrant
 {
@@ -2275,6 +2376,8 @@ void cmd_parser(void) __banked
 				port_l2_forget();
 			else if (cmd_compare(1, "aging"))
 				parse_l2_aging();
+			else if (cmd_compare(1, "static"))
+				parse_static_l2();
 			else
 				port_l2_learned();
 		} else if (cmd_compare(0, "igmp")) {
@@ -2471,6 +2574,7 @@ void execute_config(void) __banked
 
 	// Set default password, it can be overwritten in the configuration file
 	strtox(passwd, PASSWORD);
+	memset(static_l2_entries, 0, sizeof(static_l2_entries));
 	save_cmd = 0;
 
 	uint8_t cmd_idx = 0;

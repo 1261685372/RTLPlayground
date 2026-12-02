@@ -134,6 +134,36 @@ static void t_static_mgmt(void)
 	CHECK(hw_l2_count() == 1, "removing an entry that is not there changes nothing");
 }
 
+static void t_static_user(void)
+{
+	printf("[test] promoting a learned entry preserves CPU forwarding\n");
+	hw_reset();
+	uint8_t client[6] = {0x02, 0, 0, 0, 0, 1};
+	uint8_t cpu_alias[6] = {0x02, 0, 0, 0, 0, 2};
+	port_l2_static_mgmt(uip_ethaddr.addr, 1, false);
+	port_l2_static_mgmt(cpu_alias, 1, false);
+	hw_l2_put(0x010, client, 1, 4, false);
+
+	CHECK(!port_l2_static(uip_ethaddr.addr, 1, 4, false), "management MAC cannot move");
+	CHECK(!port_l2_static(uip_ethaddr.addr, 1, 4, true), "management MAC cannot be removed");
+	CHECK(!port_l2_static(cpu_alias, 1, 4, false), "another CPU-bound key cannot move");
+	CHECK(!port_l2_static(client, 1, CPU_LOGICAL_PORT, false), "CPU is not a user port");
+	CHECK(port_l2_static(client, 1, 4, false), "learned client is promoted");
+	port_l2_forget();
+	CHECK(hw_l2_count() == 3, "both CPU entries and the promoted client survive a flush");
+	const struct hw_l2 *entry = hw_l2_find(client, 1);
+	if (entry) {
+		uint8_t mac[6];
+		uint16_t vid, port;
+		bool valid, static_entry, multicast;
+		hw_l2_decode(entry, mac, &vid, &port, &valid, &static_entry, &multicast);
+		CHECK(valid && static_entry && !multicast && port == 4, "promoted entry is static on the original port");
+	}
+	CHECK(port_l2_static(client, 1, 4, true), "delete the user entry by key");
+	CHECK(!hw_l2_find(client, 1) && hw_l2_find(uip_ethaddr.addr, 1) && hw_l2_find(cpu_alias, 1),
+	      "only the user key was removed");
+}
+
 static void t_flush(void)
 {
 	printf("[test] flushing a port forgets its learned entries only\n");
@@ -174,6 +204,7 @@ int main(void)
 	t_pvid();
 	t_l2mc();
 	t_static_mgmt();
+	t_static_user();
 	t_flush();
 	t_lag();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);

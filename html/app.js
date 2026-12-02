@@ -260,6 +260,13 @@ var LANG = {
         v_mgmt_d: "The switch will start tagging its own traffic with that VLAN. If the port you are connected through does not carry it, this page becomes unreachable and the setting can only be undone over the console.",
         v_mgmt_tt: "The management VLAN cannot be deleted, you need to assign management to another VLAN first.",
         l2_title: "IP/MAC table",
+        l2_static_title: "Static MAC table",
+        l2_static_name: "Hostname (optional)",
+        l2_static_add: "Add entry",
+        l2_static_pin: "Make static",
+        l2_static_invalid: "Enter a unicast MAC, a valid VLAN and port",
+        l2_static_name_limit: "Hostname note must be at most 40 UTF-8 bytes",
+        l2_static_full: "The static table supports up to 16 entries",
         l2_aging: "Aging time",
         l2_aging_hint: "Seconds (1–13107, default ≈300)",
         l2_filter: "filter...",
@@ -1030,6 +1037,13 @@ var LANG = {
         v_mgmt_d: "交换机将开始为自身流量打上该 VLAN 标签。如果您所连接的端口不属于该 VLAN，本页面将无法访问，且只能通过控制台撤销此设置。",
         v_mgmt_tt: "无法删除管理 VLAN，请先将管理功能分配给另一个 VLAN。",
         l2_title: "IP/MAC 地址表",
+        l2_static_title: "MAC 静态地址表",
+        l2_static_name: "主机名（备注）",
+        l2_static_add: "添加条目",
+        l2_static_pin: "转为静态",
+        l2_static_invalid: "请输入单播 MAC、有效的 VLAN 和端口",
+        l2_static_name_limit: "主机名备注最多 40 字节（UTF-8）",
+        l2_static_full: "静态表最多支持 16 条",
         l2_aging: "老化时间",
         l2_aging_hint: "秒（1–13107，默认约 300）",
         l2_filter: "筛选...",
@@ -2650,6 +2664,7 @@ var CONF_CMDS = [
     /^(igmp|mld)\s+(on|off)$/,
     /^mtu\s+\d+\s+\d+$/,
     /^l2\s+aging\s+\d+$/,
+    /^l2\s+static\s+\d{1,2}\s+(?:delete|\d{1,4}\s+[a-fA-F0-9:-]{17}\s+\d{1,2}(?:\s+(?:name=[a-fA-F0-9]{2,80}|[\d.]+))?)$/,
     /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
@@ -4320,7 +4335,7 @@ function VlanInit() {
     vlanLoad($("vtable").tBodies[0].firstChild.firstChild.firstChild.dataset.id)
 };
 var l2Rows = [],
-    l2SortCol = "pport",
+    l2SortCol = "ip",
     l2SortDir = 1,
     l2Gen = 0;
 
@@ -4358,6 +4373,13 @@ function l2Load() {
 }
 
 function l2Key(e) {
+    if (l2SortCol === "ip") {
+        // Keep rows without an IPv4 address last in either direction.
+        if (!e.ip) return Infinity * l2SortDir;
+        return e.ip.split(".").reduce(function(value, octet) {
+            return value * 256 + Number(octet);
+        }, 0);
+    }
     if (l2SortCol === "pport") {
         if (e.pport === "CPU") return 1e6;
         return e.lag ? 1000 + e.lag : Number(e.pport);
@@ -4396,11 +4418,157 @@ function l2Fetch() {
     });
 }
 
+var l2StaticRows = $("l2-static-table").tBodies[0];
+var l2StaticEntries = {};
+var l2StaticLimit = 16;
+var l2StaticLoaded = false;
+var l2StaticBusy = false;
+
+function l2StaticFreeSlot() {
+    var used = new Set(Array.from(l2StaticRows.rows, function(row) { return +row.dataset.slot; }));
+    for (var slot = 1; slot <= l2StaticLimit; slot++)
+        if (!used.has(slot)) return slot;
+    return 0;
+}
+
+function l2StaticSyncButtons() {
+    $("l2-static-add").disabled = !l2StaticLoaded || l2StaticBusy || !l2StaticFreeSlot();
+}
+
+function l2StaticCommand(command, update) {
+    if (l2StaticBusy) return;
+    l2StaticBusy = true;
+    l2StaticSyncButtons();
+    return postCmd(command).then(function() {
+        update();
+        if (curTab === "l2") return l2Fetch();
+    }).catch(function(err) {
+        toast(err.message, "err");
+    }).finally(function() {
+        l2StaticBusy = false;
+        l2StaticSyncButtons();
+    });
+}
+
+function l2StaticSave(slot, entry, update) {
+    var command = "l2 static " + slot + " " + entry.vlan + " " + entry.mac + " " + entry.port;
+    var bytes = new TextEncoder().encode(entry.hostname);
+    if (bytes.length) {
+        var hex = Array.from(bytes, function(byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+        command += " name=" + hex;
+    }
+    return l2StaticCommand(command, function() {
+        l2StaticEntries[slot] = entry;
+        update();
+    });
+}
+
+function l2StaticAddRow(slot, entry) {
+    var row = l2StaticRows.insertRow();
+    row.dataset.slot = slot;
+    var mac = h("input", {class: "in mono", maxlength: "17", spellcheck: "false", "aria-label": "MAC"});
+    var hostname = h("input", {class: "in", maxlength: "40", spellcheck: "false", "aria-label": t("l2_static_name")});
+    var vlan = h("input", {class: "in sm", type: "number", min: "1", max: "4094", "aria-label": "VLAN"});
+    var port = h("select", {class: "in", "aria-label": t("c_port")});
+    S.ports.forEach(function(p) {
+        port.appendChild(h("option", {value: String(p.port), text: portLabel(p)}));
+    });
+    [mac, hostname, vlan, port].forEach(function(input) { row.insertCell().appendChild(input); });
+    if (entry) {
+        mac.value = entry.mac;
+        hostname.value = entry.hostname;
+        vlan.value = entry.vlan;
+        port.value = entry.port;
+    } else {
+        vlan.value = 1;
+    }
+    mac.readOnly = vlan.readOnly = Boolean(entry);
+    var apply = h("button", {class: "ctl", text: t("c_apply"), onclick: function() {
+        var address = mac.value.trim().toLowerCase().replace(/-/g, ":");
+        var note = hostname.value.trim();
+        if (!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(address) ||
+            (parseInt(address.slice(0, 2), 16) & 1) || address === "00:00:00:00:00:00" ||
+            !vlan.value || !vlan.reportValidity() || !port.value) {
+            toast(t("l2_static_invalid"), "err");
+            return;
+        }
+        if (new TextEncoder().encode(note).length > 40) {
+            toast(t("l2_static_name_limit"), "err");
+            return;
+        }
+        l2StaticSave(slot, {mac: address, vlan: +vlan.value, port: +port.value, hostname: note}, function() {
+            mac.value = address;
+            mac.readOnly = vlan.readOnly = true;
+        });
+    }});
+    var remove = h("button", {class: "ctl", text: t("c_delete"), onclick: function() {
+        if (l2StaticBusy) return;
+        if (!l2StaticEntries[slot]) {
+            row.remove();
+            l2StaticSyncButtons();
+            return;
+        }
+        l2StaticCommand("l2 static " + slot + " delete", function() {
+            delete l2StaticEntries[slot];
+            row.remove();
+        });
+    }});
+    row.insertCell().appendChild(h("div", {style: "display:flex;gap:8px"}, [apply, remove]));
+    l2StaticSyncButtons();
+    if (!entry) mac.focus();
+}
+
+function l2StaticLoad() {
+    if (l2StaticBusy || l2StaticLoaded) return;
+    l2StaticBusy = true;
+    return postCmd("l2 static", true).then(function(response) {
+        if (!/^Static MAC entries$/m.test(response.body)) throw new Error(t("l2_failed"));
+        response.body.split("\n").forEach(function(line) {
+            var m = line.match(/^l2 static (\d+) (\d+) ([\da-f:]+) (\d+)(?: name=([\da-f]+))?$/i);
+            if (!m) return;
+            var bytes = m[5] ? Uint8Array.from(m[5].match(/../g), function(byte) { return parseInt(byte, 16); }) : new Uint8Array(0);
+            var entry = {vlan: +m[2], mac: m[3].toLowerCase(), port: +m[4], hostname: new TextDecoder().decode(bytes)};
+            l2StaticEntries[+m[1]] = entry;
+            l2StaticAddRow(+m[1], entry);
+        });
+        l2StaticLoaded = true;
+        $("l2-static-status").hidden = true;
+        l2Render();
+    }).catch(function(error) {
+        var status = $("l2-static-status");
+        status.textContent = error.message;
+        status.hidden = false;
+    }).finally(function() {
+        l2StaticBusy = false;
+        l2StaticSyncButtons();
+    });
+}
+
+$("l2-static-add").addEventListener("click", function() {
+    var slot = l2StaticFreeSlot();
+    if (slot && !l2StaticBusy) l2StaticAddRow(slot);
+});
+
+function l2Promote(entry) {
+    var slot = l2StaticFreeSlot();
+    if (!slot) {
+        toast(t("l2_static_full"), "err");
+        return;
+    }
+    var saved = {mac: entry.mac.toLowerCase(), vlan: entry.vlan, port: entry.pport, hostname: (entry.hostname || "").slice(0, 40)};
+    l2StaticSave(slot, saved, function() { l2StaticAddRow(slot, saved); });
+}
+
 function l2Render() {
     var f = $("l2filter").value.toLowerCase();
     var tb = $("l2table").tBodies[0];
     tb.innerHTML = "";
-    var rows = l2Rows.slice().sort(function(a, b) {
+    var configured = new Set(Object.values(l2StaticEntries).map(function(entry) {
+        return entry.vlan + "/" + entry.mac;
+    }));
+    var rows = l2Rows.filter(function(entry) {
+        return !entry.stat || !configured.has(entry.vlan + "/" + entry.mac.toLowerCase());
+    }).sort(function(a, b) {
         var x = l2Key(a),
             y = l2Key(b);
         return ((x > y) - (x < y)) * l2SortDir || ((a.mac > b.mac) - (a.mac < b.mac));
@@ -4425,7 +4593,7 @@ function l2Render() {
         tr.insertCell().textContent = e.vlan;
         tr.insertCell().textContent = ty;
         var dc = tr.insertCell();
-        if (e.pport !== "CPU") dc.appendChild(h("button", {
+        if (!e.stat && typeof e.pport === "number" && e.pport > 0) dc.appendChild(h("button", {
             class: "ctl",
             text: "\u2715",
             title: t("l2_del_t"),
@@ -4438,8 +4606,15 @@ function l2Render() {
                 }).catch(function() {});
             }
         }));
+        if (l2StaticLoaded && !e.stat && typeof e.pport === "number" && e.pport > 0)
+            dc.appendChild(h("button", {
+                class: "ctl",
+                style: "margin-left:8px",
+                text: t("l2_static_pin"),
+                onclick: function() { l2Promote(e); }
+            }));
     });
-    $("l2count").textContent = shown + " / " + l2Rows.length + " " + t("l2_entries");
+    $("l2count").textContent = shown + " / " + rows.length + " " + t("l2_entries");
 }
 $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
     th.addEventListener("click", function() {
@@ -4473,7 +4648,8 @@ $("l2aging-form").addEventListener("submit", function(event) {
 });
 $("l2filter").addEventListener("input", l2Render);
 $("l2refresh").addEventListener("click", function() {
-    l2Fetch()
+    l2StaticLoad();
+    l2Fetch();
 });
 $("l2flush").addEventListener("click", function() {
     confirmModal(t("l2_flush_q"), "", function() {
@@ -4486,7 +4662,8 @@ tabHooks.l2 = {
     enter: function() {
         l2Aging("l2 aging");
         needPorts(function() {
-            l2Fetch()
+            l2StaticLoad();
+            l2Fetch();
         })
     },
     leave: function() {
@@ -5543,7 +5720,7 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
 var CONF_TOGGLE = [/^(dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
@@ -5561,6 +5738,10 @@ function mergeConf(base, texts) {
             line = line.trim().replace(/\s+/g, " ");
             if (!line) return;
             var m;
+            if ((m = line.match(/^l2 static (\d{1,2}) delete$/))) {
+                drop(new RegExp("^l2 static " + m[1] + " "));
+                return;
+            }
             if ((m = line.match(/^wol schedule ([1-8]) delete$/))) {
                 drop(new RegExp("^wol schedule " + m[1] + " "));
                 return;
