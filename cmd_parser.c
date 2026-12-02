@@ -8,6 +8,7 @@
 #include <8051.h>
 #include "cmd_parser.h"
 #include "ping.h"
+#include "wol.h"
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
 #include "rtl837x_flash.h"
@@ -500,19 +501,6 @@ void parse_mac_cmd(void)
 }
 
 
-#define WOL_ETHERTYPE 0x0842
-#define WOL_MAGIC_LEN 102
-#define WOL_FRAME_LEN (ETHER_HEADER_SIZE + WOL_MAGIC_LEN)
-
-/* Separate from uIP's live RX buffer. TX DMA rounds up to an 8-byte boundary. */
-static __xdata uint8_t wol_frame[RTL_FRAME_DESC_SIZE + WOL_FRAME_LEN + 7];
-
-/*
- * Wake-on-LAN magic packet: 6 x 0xff followed by the target MAC repeated 16
- * times, sent as an Ethernet frame with EtherType 0x0842. The optional second
- * argument selects the VLAN; without it the management VLAN is used. VLAN 0
- * sends the frame untagged.
- */
 static void parse_ping(void)
 {
 	if (cmd_words_len == 2 && cmd_compare(1, "stop")) {
@@ -536,12 +524,110 @@ static void parse_ping(void)
 	cmd_error("Ping: busy or invalid target/count (ping ip|host <target> <count> or ping stop)\n");
 }
 
+static uint8_t wol_mac_is_unicast(void)
+{
+	return !(mac_parse_result[0] & 1) &&
+	       (mac_parse_result[0] | mac_parse_result[1] | mac_parse_result[2] |
+	        mac_parse_result[3] | mac_parse_result[4] | mac_parse_result[5]);
+}
+
+static uint8_t wol_number(uint8_t word, uint16_t max) __reentrant
+{
+	uint8_t idx = cmd_words_b[word];
+	uint8_t len = atoi_short(idx);
+	return len && atoi_results_short <= max && cmd_is_space_or_nul(idx + len);
+}
+
+static void wol_schedule_show(void) __reentrant
+{
+	print_string("Wake-on-LAN schedules\n");
+	for (uint8_t i = 0; i < WOL_HOST_MAX; i++) {
+		__xdata struct wol_host *host = &wol_hosts[i];
+		if (!host->name_hex[0])
+			continue;
+		print_string("wol schedule ");
+		itoa_short(i + 1);
+		write_char(' ');
+		if (host->minute == WOL_NO_TIME)
+			print_string("off");
+		else
+			itoa_short(host->minute);
+		write_char(' ');
+		print_mac(host->mac);
+		write_char(' ');
+		if (host->vlan == WOL_MANAGEMENT_VLAN)
+			print_string("auto");
+		else
+			itoa_short(host->vlan);
+		write_char(' ');
+		print_string_x(host->name_hex);
+		write_char('\n');
+	}
+}
+
+static void parse_wol_schedule(void) __reentrant
+{
+	if (cmd_words_len == 2) {
+		wol_schedule_show();
+		return;
+	}
+	if (!wol_number(2, WOL_HOST_MAX) || !atoi_results_short)
+		goto invalid;
+
+	__xdata struct wol_host *host = &wol_hosts[atoi_results_short - 1];
+	if (cmd_words_len == 4 && cmd_compare(3, "delete")) {
+		host->name_hex[0] = 0;
+		host->last_day = 0;
+		return;
+	}
+	if (cmd_words_len != 7 || !parse_mac(cmd_words_b[4]) || !wol_mac_is_unicast())
+		goto invalid;
+
+	uint16_t minute = WOL_NO_TIME;
+	if (!cmd_compare(3, "off")) {
+		if (!wol_number(3, 1439))
+			goto invalid;
+		minute = atoi_results_short;
+	}
+	uint16_t vlan = WOL_MANAGEMENT_VLAN;
+	if (!cmd_compare(5, "auto")) {
+		if (!wol_number(5, 4094))
+			goto invalid;
+		vlan = atoi_results_short;
+	}
+	__xdata uint8_t *name = cmd_buffer + cmd_words_b[6];
+	uint8_t len = 0;
+	while (name[len] && name[len] != ' ') {
+		uint8_t c = name[len];
+		if (len == WOL_NAME_HEX_MAX ||
+		    !((c >= '0' && c <= '9') || ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')))
+			goto invalid;
+		len++;
+	}
+	if (!len || (len & 1))
+		goto invalid;
+
+	if (host->minute != minute || memcmp(host->mac, mac_parse_result, 6))
+		host->last_day = 0;
+	host->minute = minute;
+	host->vlan = vlan;
+	memcpy(host->mac, mac_parse_result, 6);
+	memcpy(host->name_hex, name, len);
+	host->name_hex[len] = 0;
+	return;
+
+invalid:
+	cmd_error("wol schedule [slot <minute|off> <mac> <vlan|auto> <hex-name> | slot delete]\n");
+}
+
 void parse_wol(void)
 {
-	__xdata uint8_t *p;
 	__xdata uint16_t vlan;
-	uint8_t n;
 
+	if (cmd_compare(1, "schedule")) {
+		parse_wol_schedule();
+		return;
+	}
 	if (cmd_words_len < 2 || cmd_words_len > 3) {
 		cmd_error("wol <aa:bb:cc:dd:ee:ff> [vlan]\n");
 		return;
@@ -550,9 +636,7 @@ void parse_wol(void)
 		cmd_error("Invalid MAC address\n");
 		return;
 	}
-	if ((mac_parse_result[0] & 0x01) ||
-	    !(mac_parse_result[0] | mac_parse_result[1] | mac_parse_result[2] |
-	      mac_parse_result[3] | mac_parse_result[4] | mac_parse_result[5])) {
+	if (!wol_mac_is_unicast()) {
 		cmd_error("Wake-on-LAN needs a unicast MAC address\n");
 		return;
 	}
@@ -588,17 +672,7 @@ void parse_wol(void)
 	}
 	write_char('\n');
 
-	p = &wol_frame[RTL_FRAME_DESC_SIZE];
-	memset(p, 0xff, 6);			/* broadcast destination */
-	memcpy(p + 6, uip_ethaddr.addr, 6);
-	p[12] = WOL_ETHERTYPE >> 8;
-	p[13] = WOL_ETHERTYPE & 0xff;
-	p += ETHER_HEADER_SIZE;
-	memset(p, 0xff, 6);
-	for (n = 0; n < 16; n++)
-		memcpy(p + 6 + n * 6, mac_parse_result, 6);
-
-	tcpip_output_vlan(wol_frame, WOL_FRAME_LEN, vlan);
+	wol_send(mac_parse_result, vlan);
 	print_string("Magic packet sent\n");
 }
 

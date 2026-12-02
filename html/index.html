@@ -570,6 +570,16 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <input class="in sm" id="wolvlan" type="number" min="0" max="4094" data-i18n-p="wol_vlan_p" placeholder="management VLAN"></label>
         <div style="margin-top:10px"><button class="ctl pri" id="wolsend" data-i18n="wol_send">Send magic packet</button></div>
       </div>
+      <div class="card">
+        <h2 data-i18n="wol_schedule">Scheduled wake-up</h2>
+        <p class="small mut" data-i18n="wol_schedule_note">Uses the switch's local time after clock synchronization. Leave the time blank for manual wake-up only.</p>
+        <div class="scrollx"><table class="t" id="wol-hosts">
+          <thead><tr><th data-i18n="c_name">Name</th><th data-i18n="wol_mac">MAC address</th><th data-i18n="wol_daily">Daily time</th><th>VLAN</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p class="small mut" id="wol-status" role="status"></p>
+        <button class="ctl" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
+      </div>
     </section>
     <section class="tab" id="tab-ping">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>

@@ -47,6 +47,13 @@ var LANG = {
         wol_vlan: "VLAN (optional)",
         wol_vlan_p: "management VLAN",
         wol_send: "Send magic packet",
+        wol_schedule: "Scheduled wake-up",
+        wol_schedule_note: "Uses the switch’s local time after clock synchronization. Leave the time blank for manual wake-up only.",
+        wol_daily: "Daily time",
+        wol_add: "Add host",
+        wol_wake: "Wake",
+        wol_name_err: "Enter a host name of up to 31 UTF-8 bytes",
+        wol_load_err: "Could not load scheduled hosts",
         wol_sent: "Magic packet sent",
         wol_mac_err: "Enter a valid MAC address",
         wol_vlan_err: "VLAN must be 0-4094 or empty",
@@ -804,6 +811,13 @@ var LANG = {
         wol_vlan: "VLAN (可选)",
         wol_vlan_p: "管理 VLAN",
         wol_send: "发送魔术包",
+        wol_schedule: "定时唤醒",
+        wol_schedule_note: "交换机校时后，按本地时间执行。留空时仅手动唤醒。",
+        wol_daily: "每日时间",
+        wol_add: "添加主机",
+        wol_wake: "唤醒",
+        wol_name_err: "请输入主机名称（UTF-8 最多 31 字节）",
+        wol_load_err: "无法读取定时唤醒列表",
         wol_sent: "魔术包已发送",
         wol_mac_err: "请输入有效的 MAC 地址",
         wol_vlan_err: "VLAN 必须为 0-4094 或留空",
@@ -2616,6 +2630,7 @@ var CONF_CMDS = [
     /^igmp\s+(on|off)$/,
     /^mtu\s+\d+\s+\d+$/,
     /^l2\s+aging\s+\d+$/,
+    /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
@@ -5465,7 +5480,7 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^l2\s+aging\b/, /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
 var CONF_TOGGLE = [/^(dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
@@ -5483,6 +5498,10 @@ function mergeConf(base, texts) {
             line = line.trim().replace(/\s+/g, " ");
             if (!line) return;
             var m;
+            if ((m = line.match(/^wol schedule ([1-8]) delete$/))) {
+                drop(new RegExp("^wol schedule " + m[1] + " "));
+                return;
+            }
             if ((m = line.match(/^vlan (?!1 )(\d{1,4}) d$/))) {
                 drop(new RegExp("^vlan " + m[1] + "( |$)"));
                 return;
@@ -5905,36 +5924,142 @@ tabHooks.fw = {
         pollInfo().then(fwCheck).catch(function() {});
     },
 };
-function wolSend() {
-    var mac = $("wolmac").value.trim();
-    var vlan = $("wolvlan").value;
-    if (!/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/.test(mac)) {
+function wolTarget(macInput, vlanInput) {
+    var mac = macInput.value.trim().toLowerCase();
+    var vlan = vlanInput.value;
+    if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/.test(mac)) {
         toast(t("wol_mac_err"), "err");
         return;
     }
-    if ($("wolvlan").validity.badInput || (vlan !== "" &&
+    if (vlanInput.validity.badInput || (vlan !== "" &&
         (!/^\d{1,4}$/.test(vlan) || +vlan > 4094))) {
         toast(t("wol_vlan_err"), "err");
         return;
     }
-    var cmd = "wol " + mac.replace(/-/g, ":");
-    if (vlan !== "") cmd += " " + vlan;
-    postCmd(cmd, true).then(function() {
+    return {mac: mac.replace(/-/g, ":"), vlan: vlan === "" ? "auto" : String(+vlan)};
+}
+
+function wolSend(macInput, vlanInput) {
+    var target = wolTarget(macInput, vlanInput);
+    if (!target) return;
+    var cmd = "wol " + target.mac;
+    if (target.vlan !== "auto") cmd += " " + target.vlan;
+    return postCmd(cmd, true).then(function() {
         toast(t("wol_sent"), "ok");
     }).catch(function(error) {
         toast(error.message, "err");
     });
 }
-$("wolsend").addEventListener("click", wolSend);
+
+function wolSendManual() {
+    wolSend($("wolmac"), $("wolvlan"));
+}
+
+$("wolsend").addEventListener("click", wolSendManual);
 $("wolmac").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") wolSend();
+    if (e.key === "Enter") wolSendManual();
 });
 $("wolvlan").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") wolSend();
+    if (e.key === "Enter") wolSendManual();
 });
+
+var wolRows = $("wol-hosts").tBodies[0];
+var wolHostLimit = 8;
+var wolHostsLoaded = false;
+var wolHostsLoading = false;
+
+function wolAddRow(slot, host) {
+    var row = wolRows.insertRow();
+    row.dataset.slot = slot;
+    var name = h("input", {class: "in", maxlength: "31", "aria-label": t("c_name")});
+    var mac = h("input", {class: "in mono", maxlength: "17", spellcheck: "false",
+        placeholder: "aa:bb:cc:dd:ee:ff", "aria-label": t("wol_mac")});
+    var time = h("input", {class: "in", type: "time", "aria-label": t("wol_daily")});
+    var vlan = h("input", {class: "in sm", type: "number", min: "0", max: "4094",
+        placeholder: t("wol_vlan_p"), "aria-label": t("wol_vlan")});
+    var saved = Boolean(host);
+    if (saved) {
+        name.value = host.name;
+        mac.value = host.mac;
+        time.value = host.time;
+        vlan.value = host.vlan;
+    }
+    [name, mac, time, vlan].forEach(function(input) {
+        row.insertCell().appendChild(input);
+    });
+    var apply = h("button", {class: "ctl", text: t("c_apply")});
+    var remove = h("button", {class: "ctl", text: t("c_delete")});
+    var wake = h("button", {class: "ctl pri", text: t("wol_wake")});
+    row.insertCell().appendChild(h("div", {style: "display:flex;gap:8px"}, [apply, remove, wake]));
+    function change(cmd, done) {
+        apply.disabled = remove.disabled = true;
+        postCmd(cmd).then(done).catch(function(error) {
+            toast(error.message, "err");
+        }).finally(function() {
+            apply.disabled = remove.disabled = false;
+        });
+    }
+    apply.addEventListener("click", function() {
+        var target = wolTarget(mac, vlan);
+        if (!target) return;
+        var bytes = new TextEncoder().encode(name.value.trim());
+        if (!bytes.length || bytes.length > 31) {
+            toast(t("wol_name_err"), "err");
+            return;
+        }
+        if (!time.reportValidity()) return;
+        var parts = time.value.split(":");
+        var minute = time.value ? +parts[0] * 60 + +parts[1] : "off";
+        var hex = Array.from(bytes, function(byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+        change("wol schedule " + slot + " " + minute + " " + target.mac + " " + target.vlan + " " + hex, function() {
+            saved = true;
+        });
+    });
+    remove.addEventListener("click", function() {
+        function removeRow() {
+            row.remove();
+            $("wol-add").disabled = false;
+        }
+        if (saved) change("wol schedule " + slot + " delete", removeRow);
+        else removeRow();
+    });
+    wake.addEventListener("click", function() { wolSend(mac, vlan); });
+    $("wol-add").disabled = wolRows.rows.length >= wolHostLimit;
+    if (!host) name.focus();
+}
+
+$("wol-add").addEventListener("click", function() {
+    var slots = Array.from(wolRows.rows, function(row) { return +row.dataset.slot; });
+    for (var slot = 1; slot <= wolHostLimit; slot++) {
+        if (slots.indexOf(slot) < 0) {
+            wolAddRow(slot);
+            return;
+        }
+    }
+});
+
 tabHooks.wol = {
     enter: function() {
-        $("wolmac").focus();
+        if (wolHostsLoaded || wolHostsLoading) return;
+        wolHostsLoading = true;
+        postCmd("wol schedule", true).then(function(r) {
+            if (!/^Wake-on-LAN schedules$/m.test(r.body)) throw new Error(t("wol_load_err"));
+            $("wol-status").textContent = "";
+            $("wol-add").disabled = false;
+            r.body.split("\n").forEach(function(line) {
+                var m = line.match(/^wol schedule (\d+) (off|\d+) ([\da-f:]+) (auto|\d+) ([\da-f]+)$/i);
+                if (!m) return;
+                var bytes = Uint8Array.from(m[5].match(/../g), function(byte) { return parseInt(byte, 16); });
+                var time = m[2] === "off" ? "" :
+                    String(Math.floor(+m[2] / 60)).padStart(2, "0") + ":" + String(+m[2] % 60).padStart(2, "0");
+                wolAddRow(+m[1], {name: new TextDecoder().decode(bytes), time: time, mac: m[3], vlan: m[4] === "auto" ? "" : m[4]});
+            });
+            wolHostsLoaded = true;
+        }).catch(function() {
+            $("wol-status").textContent = t("wol_load_err");
+        }).finally(function() {
+            wolHostsLoading = false;
+        });
     }
 };
 

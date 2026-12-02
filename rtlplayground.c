@@ -33,6 +33,7 @@
 #include "dns.h"
 #include "ping.h"
 #include "ntp.h"
+#include "wol.h"
 #include "timer.h"
 #include "httpd/page_impl.h"
 #include "boot.h"
@@ -1268,6 +1269,7 @@ static void handle_tick(void)
 		acl_poll();
 		if (dhcp_snoop_on)
 			dhcp_snoop_tick();
+		wol_tick();
 		link_irq = 1;
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {
@@ -1781,6 +1783,7 @@ void main(void)
 	syslog_init();
 	dns_init();
 	ntp_init();
+	wol_init();
 
 #ifdef DEBUG
 	// This register seems to work on the RTL8373 only if also the SDS

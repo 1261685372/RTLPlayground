@@ -242,27 +242,38 @@ void ntp_set_time(uint32_t utc) __banked __reentrant
 }
 
 
-void ntp_show_time(void) __banked __reentrant
+static int16_t ntp_local_offset(uint32_t utc) __reentrant
 {
 	int16_t off = ntp_state.offset;
 	uint8_t dst = 0;
-	uint32_t t;
 
+	if (ntp_state.dst == NTP_DST_EU) {
+		ntp_split(utc);
+		dst = ntp_in_dst(3, 0, 1, 10, 0, 1);
+	} else if (ntp_state.dst == NTP_DST_US) {
+		ntp_split(utc + (int32_t)off * 60);
+		dst = ntp_in_dst(3, 2, 2, 11, 1, 1);
+	}
+	return dst ? off + 60 : off;
+}
+
+
+uint32_t ntp_local_time(void) __banked __reentrant
+{
+	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
+	return utc + (int32_t)ntp_local_offset(utc) * 60;
+}
+
+
+void ntp_show_time(void) __banked __reentrant
+{
 	if (!ntp_state.synced) {
 		print_string("Time not synchronised\n");
 		return;
 	}
-	t = ntp_state.utc + (ntp_uptime() - ntp_state.at);
-	if (ntp_state.dst == NTP_DST_EU) {
-		ntp_split(t);
-		dst = ntp_in_dst(3, 0, 1, 10, 0, 1);
-	} else if (ntp_state.dst == NTP_DST_US) {
-		ntp_split(t + (int32_t)off * 60);
-		dst = ntp_in_dst(3, 2, 2, 11, 1, 1);
-	}
-	if (dst)
-		off += 60;
-	ntp_split(t + (int32_t)off * 60);
+	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
+	int16_t off = ntp_local_offset(utc);
+	ntp_split(utc + (int32_t)off * 60);
 	print_string("Time ");
 	itoa_short(ntp_year);
 	write_char('-');
@@ -277,7 +288,7 @@ void ntp_show_time(void) __banked __reentrant
 	ntp_print2(ntp_sec);
 	print_string(" UTC");
 	ntp_print_offset(off);
-	print_string(dst ? " DST, synchronised " : ", synchronised ");
+	print_string(off != ntp_state.offset ? " DST, synchronised " : ", synchronised ");
 	ntp_t = ntp_uptime() - ntp_state.at;
 	ntp_divmod(60);
 	itoa_short(ntp_t);
