@@ -10,6 +10,7 @@
 #define DHCP_CLIENT_PORT	68
 
 #define DHCP_BIND_MAX		32
+#define DHCP_HOSTNAME_MAX	63
 #define DHCP_BIND_FREE		0
 #define DHCP_BIND_PENDING	1
 #define DHCP_BIND_BOUND		2
@@ -23,6 +24,7 @@ struct dhcp_binding {
 	uint8_t  port;
 	uint8_t  state;
 	uint32_t secs;
+	char     hostname[DHCP_HOSTNAME_MAX + 1];
 };
 
 extern __xdata uint8_t  dhcp_snoop_on;

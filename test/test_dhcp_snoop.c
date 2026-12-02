@@ -41,6 +41,16 @@ void print_ip(uint8_t *ip)
 static const uint8_t client_mac[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0xc1};
 
 static uint8_t *opt;
+static uint8_t *udp;
+
+static void end_options(void)
+{
+	*opt = 255;
+	uip_len = opt + 1 - uip_buf;
+	uint16_t len = opt + 1 - udp;
+	udp[4] = len >> 8;
+	udp[5] = len & 0xff;
+}
 
 static void frame(uint8_t port, uint8_t op, uint16_t sport, uint16_t dport, uint8_t msg)
 {
@@ -58,6 +68,7 @@ static void frame(uint8_t port, uint8_t op, uint16_t sport, uint16_t dport, uint
 	p += 2;
 	p[0] = 0x45; p[9] = 17;
 	p += 20;
+	udp = p;
 	p[0] = sport >> 8; p[1] = sport & 0xff; p[2] = dport >> 8; p[3] = dport & 0xff;
 	p += 8;
 	p[0] = op; p[1] = 1; p[2] = 6;
@@ -68,16 +79,23 @@ static void frame(uint8_t port, uint8_t op, uint16_t sport, uint16_t dport, uint
 	p[236] = 0x63; p[237] = 0x82; p[238] = 0x53; p[239] = 0x63;
 	opt = p + 240;
 	*opt++ = 53; *opt++ = 1; *opt++ = msg;
-	uip_len = opt + 1 - uip_buf;
-	*opt = 255;
+	end_options();
 }
 
 static void lease(uint32_t secs)
 {
 	*opt++ = 51; *opt++ = 4;
 	*opt++ = secs >> 24; *opt++ = secs >> 16; *opt++ = secs >> 8; *opt++ = secs;
-	*opt = 255;
-	uip_len = opt + 1 - uip_buf;
+	end_options();
+}
+
+static void add_hostname(const char *name)
+{
+	uint8_t len = strlen(name);
+	*opt++ = 12; *opt++ = len;
+	memcpy(opt, name, len);
+	opt += len;
+	end_options();
 }
 
 static struct dhcp_binding *entry(void)
@@ -143,10 +161,21 @@ static void t_bindings(void)
 	dhcp_snoop_apply();
 
 	frame(PORT_CLIENT, 1, 68, 67, 1);
+	add_hostname("test-client.local");
 	dhcp_snoop_in();
 	b = entry();
 	CHECK(b && b->state == DHCP_BIND_PENDING && b->port == PORT_CLIENT && b->vid == VID,
 	      "a DISCOVER from an untrusted port creates a pending entry with port and VLAN");
+	CHECK(b && !strcmp(b->hostname, "test-client.local"), "DISCOVER learns the client hostname");
+
+	frame(PORT_CLIENT, 1, 68, 67, 3);
+	dhcp_snoop_in();
+	CHECK(b && !strcmp(b->hostname, "test-client.local"), "REQUEST without a hostname preserves the learned name");
+
+	frame(PORT_CLIENT, 1, 68, 67, 3);
+	add_hostname("test\"client");
+	dhcp_snoop_in();
+	CHECK(b && !strcmp(b->hostname, "test-client.local"), "invalid hostname characters are ignored");
 
 	frame(PORT_CLIENT, 2, 67, 68, 5);
 	lease(120);
@@ -156,10 +185,12 @@ static void t_bindings(void)
 
 	frame(PORT_SERVER, 2, 67, 68, 5);
 	lease(120);
+	add_hostname("server-name");
 	dhcp_snoop_in();
 	b = entry();
 	CHECK(b && b->state == DHCP_BIND_BOUND && b->secs == 120 && b->ip[0] == 10 && b->ip[3] == 50,
 	      "an ACK from the trusted port binds the address and lease");
+	CHECK(b && !strcmp(b->hostname, "test-client.local"), "server hostname cannot overwrite the client hostname");
 
 	dhcp_snoop_tick();
 	CHECK(b && b->secs == 119, "the lease ages once per tick");
@@ -174,6 +205,8 @@ static void t_bindings(void)
 
 	frame(PORT_CLIENT, 1, 68, 67, 1);
 	dhcp_snoop_in();
+	b = entry();
+	CHECK(b && !b->hostname[0], "a reused binding starts without a hostname");
 	frame(PORT_SERVER, 2, 67, 68, 5);
 	lease(120);
 	dhcp_snoop_in();

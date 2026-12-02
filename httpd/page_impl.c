@@ -400,6 +400,11 @@ void send_dhcp_bindings(void)
 				char_to_html('.');
 			itoa_html(binding->ip[j]);
 		}
+		if (binding->hostname[0]) {
+			str_code_to_html("\",\"hostname\":\"");
+			for (uint8_t j = 0; j < DHCP_HOSTNAME_MAX && binding->hostname[j]; j++)
+				char_to_html(binding->hostname[j]);
+		}
 		str_code_to_html("\"}");
 	}
 	char_to_html(']');

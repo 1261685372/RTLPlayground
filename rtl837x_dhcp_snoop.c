@@ -44,6 +44,8 @@ static __xdata uint8_t  ds_alloc;
 static __xdata uint8_t  ds_idx;
 static __xdata uint16_t ds_e;
 static __xdata uint8_t  ds_active;
+static __xdata const uint8_t * __xdata ds_hostname;
+static __xdata uint8_t ds_hostname_len;
 
 static void ds_find(void)
 {
@@ -66,6 +68,24 @@ static void ds_find(void)
 	ds_b->port = ds_port;
 	ds_b->state = DHCP_BIND_PENDING;
 	ds_b->secs = DHCP_PENDING_SECS;
+	ds_b->hostname[0] = 0;
+}
+
+static void ds_save_hostname(void)
+{
+	for (ds_j = 0; ds_j < ds_hostname_len; ds_j++) {
+		ds_c = ds_hostname[ds_j];
+		/* Keep hostname text safe to emit as a JSON string. */
+		if (!((ds_c >= 'A' && ds_c <= 'Z') || (ds_c >= 'a' && ds_c <= 'z')
+		      || (ds_c >= '0' && ds_c <= '9') || ds_c == '-' || ds_c == '_' || ds_c == '.'))
+			return;
+	}
+	if (ds_hostname_len) {
+		if (ds_hostname_len > DHCP_HOSTNAME_MAX)
+			ds_hostname_len = DHCP_HOSTNAME_MAX;
+		memcpy(ds_b->hostname, ds_hostname, ds_hostname_len);
+		ds_b->hostname[ds_hostname_len] = 0;
+	}
 }
 
 static void ds_rule(void)
@@ -115,26 +135,31 @@ void dhcp_snoop_apply(void) __banked
 
 static uint8_t ds_parse(void)
 {
+	if (uip_len < DS_IP_OFFSET + 20 + 8 + DS_BOOTP_MIN)
+		return 0;
 	ds_p = &uip_buf[DS_IP_OFFSET];
 	if ((ds_p[0] & 0xf0) != 0x40 || ds_p[9] != DS_IP_PROTO_UDP)
 		return 0;
-	ds_p += (ds_p[0] & 0x0f) << 2;
+	ds_i = (ds_p[0] & 0x0f) << 2;
+	ds_e = DS_IP_OFFSET + ds_i + 8;
+	if (ds_i < 20 || uip_len < ds_e + DS_BOOTP_MIN)
+		return 0;
+	ds_p += ds_i;
 	ds_i = ((uint16_t)ds_p[0] << 8) | ds_p[1];
 	if (ds_i != DHCP_SERVER_PORT && ds_i != DHCP_CLIENT_PORT)
 		return 0;
-	ds_p += 8;
-	ds_i = ds_p - uip_buf;
-	ds_e = ds_i;
-	ds_e += DS_BOOTP_MIN;
-	if (uip_len < ds_e)
+	ds_len = ((uint16_t)ds_p[4] << 8) | ds_p[5];
+	if (ds_len < 8 + DS_BOOTP_MIN || ds_len - 8 > uip_len - ds_e)
 		return 0;
-	ds_len = uip_len - ds_i;
+	ds_len -= 8;
+	ds_p += 8;
 	if (ds_p[1] != 1 || ds_p[2] != 6 || ds_p[236] != 0x63 || ds_p[237] != 0x82
 	    || ds_p[238] != 0x53 || ds_p[239] != 0x63)
 		return 0;
 
 	ds_msg = 0;
 	ds_lease = DHCP_LEASE_INFINITE;
+	ds_hostname_len = 0;
 	for (ds_i = DS_BOOTP_MIN;;) {
 		ds_e = ds_i;
 		ds_e++;
@@ -154,7 +179,10 @@ static uint8_t ds_parse(void)
 			break;
 		if (ds_c == 53 && ds_l)
 			ds_msg = ds_p[ds_i + 2];
-		else if (ds_c == 51 && ds_l == 4)
+		else if (ds_c == 12 && ds_l && !ds_hostname_len) {
+			ds_hostname = ds_p + ds_i + 2;
+			ds_hostname_len = ds_l;
+		} else if (ds_c == 51 && ds_l == 4)
 			for (ds_j = 2, ds_lease = 0; ds_j < 6; ds_j++) {
 				ds_lease <<= 8;
 				ds_lease |= ds_p[ds_i + ds_j];
@@ -188,7 +216,9 @@ void dhcp_snoop_in(void) __banked
 					return;
 				ds_b->port = ds_port;
 				ds_b->state = DHCP_BIND_PENDING;
+				ds_b->hostname[0] = 0;
 			}
+			ds_save_hostname();
 			if (ds_b->state == DHCP_BIND_PENDING)
 				ds_b->secs = DHCP_PENDING_SECS;
 		} else if (ds_msg == 4 || ds_msg == 7) {

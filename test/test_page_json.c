@@ -197,17 +197,19 @@ static void t_dhcp_bindings(void)
 	dhcp_bind[0] = (struct dhcp_binding){
 		.mac = {0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee},
 		.ip = {192, 168, 1, 101}, .vid = 1, .state = DHCP_BIND_BOUND,
+		.hostname = "test-client.local",
 	};
 	dhcp_bind[1] = dhcp_bind[0];
 	dhcp_bind[1].vid = 257;
 	dhcp_bind[1].ip[2] = 2;
+	dhcp_bind[1].hostname[0] = 0;
 	dhcp_bind[2] = dhcp_bind[0];
 	dhcp_bind[2].state = DHCP_BIND_PENDING;
 	out_reset();
 	send_dhcp_bindings();
 	CHECK(count("\"mac\":") == 2, "pending binding omitted");
-	CHECK(has("{\"vlan\":1,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.1.101\"}"),
-	      "VLAN 1 gets its own IP");
+	CHECK(has("{\"vlan\":1,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.1.101\",\"hostname\":\"test-client.local\"}"),
+	      "VLAN 1 gets its own IP and hostname");
 	CHECK(has("{\"vlan\":257,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.2.101\"}"),
 	      "the same MAC in a different VLAN keeps a distinct IP");
 
@@ -216,10 +218,12 @@ static void t_dhcp_bindings(void)
 		dhcp_bind[i].vid = 4094;
 		dhcp_bind[i].mac[5] = i;
 		memset(dhcp_bind[i].ip, 254, sizeof(dhcp_bind[i].ip));
+		memset(dhcp_bind[i].hostname, 'a', DHCP_HOSTNAME_MAX);
+		dhcp_bind[i].hostname[DHCP_HOSTNAME_MAX] = 0;
 	}
 	out_reset();
 	send_dhcp_bindings();
-	CHECK(count("\"mac\":") == DHCP_BIND_MAX && slen < TCP_OUTBUF_SIZE && balanced(),
+	CHECK(count("\"hostname\":") == DHCP_BIND_MAX && slen < TCP_OUTBUF_SIZE && balanced(),
 	      "the full binding table fits in one valid JSON response");
 }
 

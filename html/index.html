@@ -353,7 +353,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     </section>
 
     <section class="tab" id="tab-l2">
-      <div class="card"><h2><span data-i18n="l2_title">MAC address table</span>
+      <div class="card"><h2><span data-i18n="l2_title">IP/MAC table</span>
         <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
         <div style="display:flex;gap:10px;margin-bottom:10px">
           <button class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
@@ -361,7 +361,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <span class="small mut" id="l2count" style="align-self:center"></span>
         </div>
         <div class="scrollx"><table class="t" id="l2table">
-          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th>IPv4</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
+          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th>IPv4</th><th data-i18n="l2_hostname">Hostname</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
           <tbody></tbody></table></div>
       </div>
     </section>
