@@ -564,6 +564,11 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 		case SDS_1000BASEX:
 		case SDS_2500BASEX:
 			sds_modify(sds, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG02, SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN | SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN_EN, en_inband ? SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN | SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN_EN : SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN);
+#ifdef BOARD_DX_1006N_SDS0_RTL8221B
+			// SDS0 is the copper PHY. SDS1 serves the SFP+ cage.
+			if (sds == 0 && (interface == SDS_SGMII || interface == SDS_2G5_SGMII))
+				break;
+#endif
 			sds_modify(sds, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG04, BITU16(2), BITU16(2));
 			break;
 		case SDS_10G_QXGMII:
