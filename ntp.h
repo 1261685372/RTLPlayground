@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include "dns.h"
 
+#define NTP_RESOLVE	1
+
 #define NTP_DST_OFF	0
 #define NTP_DST_EU	1
 #define NTP_DST_US	2

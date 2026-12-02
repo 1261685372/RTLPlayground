@@ -7,6 +7,7 @@
 #include "rtl837x_common.h"
 #include "cmd_parser.h"
 #include "dns.h"
+#include "ping.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2
@@ -39,7 +40,7 @@ void dns_parse(void) __banked __reentrant
 		return;
 	}
 	if (cmd_compare(1, "lookup") && cmd_words_len >= 3) {
-		if (dns_state.status == DNS_PENDING) {
+		if (dns_state.status == DNS_PENDING || ping_result.status == PING_RESOLVING) {
 			print_string("DNS: a lookup is already running\n");
 			return;
 		}

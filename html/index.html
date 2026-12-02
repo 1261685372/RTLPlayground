@@ -561,6 +561,40 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div style="margin-top:10px"><button class="ctl pri" id="wolsend" data-i18n="wol_send">Send magic packet</button></div>
       </div>
     </section>
+    <section class="tab" id="tab-ping">
+      <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
+        <form id="ping-form">
+          <label class="row"><span class="lb" data-i18n="ping_type">Address type</span>
+            <select class="in" id="ping-type">
+              <option value="host" data-i18n="ping_host">Hostname</option>
+              <option value="ip">IPv4</option>
+            </select>
+          </label>
+          <label class="row"><span class="lb" data-i18n="ping_target">Target address</span>
+            <input class="in mono" id="ping-target" maxlength="47" spellcheck="false" required>
+          </label>
+          <label class="row"><span class="lb" data-i18n="ping_count">Packet count</span>
+            <input class="in sm" id="ping-count" type="number" min="1" max="65535" value="4" required>
+            <span class="small mut">1–65535</span>
+          </label>
+          <div class="row">
+            <button class="ctl pri" id="ping-start" type="submit">Ping</button>
+            <button class="ctl" id="ping-stop" type="button" data-i18n="ping_stop" disabled>Stop</button>
+          </div>
+        </form>
+      </div>
+      <div class="card"><h2 data-i18n="ping_results">Ping results</h2>
+        <table class="t"><tbody>
+          <tr><th scope="row" data-i18n="ping_status">Status</th><td id="ping-status" role="status">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_sent">Packets sent</th><td id="ping-sent">0</td></tr>
+          <tr><th scope="row" data-i18n="ping_received">Packets received</th><td id="ping-received">0</td></tr>
+          <tr><th scope="row" data-i18n="ping_loss">Packet loss</th><td id="ping-loss">0%</td></tr>
+          <tr><th scope="row" data-i18n="ping_min">Minimum RTT</th><td id="ping-min">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_max">Maximum RTT</th><td id="ping-max">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_avg">Average RTT</th><td id="ping-avg">—</td></tr>
+        </tbody></table>
+      </div>
+    </section>
   </main>
 </div>
 

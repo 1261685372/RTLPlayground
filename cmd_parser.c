@@ -7,6 +7,7 @@
 
 #include <8051.h>
 #include "cmd_parser.h"
+#include "ping.h"
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
 #include "rtl837x_flash.h"
@@ -512,6 +513,29 @@ static __xdata uint8_t wol_frame[RTL_FRAME_DESC_SIZE + WOL_FRAME_LEN + 7];
  * argument selects the VLAN; without it the management VLAN is used. VLAN 0
  * sends the frame untagged.
  */
+static void parse_ping(void)
+{
+	if (cmd_words_len == 2 && cmd_compare(1, "stop")) {
+		ping_stop();
+		return;
+	}
+	if (cmd_words_len == 4) {
+		uint8_t idx = cmd_words_b[3];
+		uint8_t digits = atoi_short(idx);
+		if (digits && atoi_results_short && (!cmd_buffer[idx + digits] || cmd_buffer[idx + digits] == ' ')) {
+			uint16_t count = atoi_results_short;
+			if (cmd_compare(1, "ip") && parse_ip(cmd_words_b[2])) {
+				if (ping_start(ip, count, 0))
+					return;
+			} else if (cmd_compare(1, "host")) {
+				if (ping_start(cmd_buffer + cmd_words_b[2], count, 1))
+					return;
+			}
+		}
+	}
+	cmd_error("Ping: busy or invalid target/count (ping ip|host <target> <count> or ping stop)\n");
+}
+
 void parse_wol(void)
 {
 	__xdata uint8_t *p;
@@ -2153,6 +2177,8 @@ void cmd_parser(void) __banked
 			parse_mac_cmd();
 		} else if (cmd_compare(0, "wol")) {
 			parse_wol();
+		} else if (cmd_compare(0, "ping")) {
+			parse_ping();
 		} else if (cmd_compare(0, "hostname")) {
 			/* "hostname" alone reports the current name; "hostname <text>"
 			 * sets it, sanitized to JSON-safe printable ASCII. A name with

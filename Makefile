@@ -225,6 +225,7 @@ SRCS = \
 	sessions.c \
 	ntp.c \
 	ntp_cli.c \
+	ping.c \
 	syslog.c \
 	timer.c \
 	udp_apps.c \

@@ -16,6 +16,30 @@ var LANG = {
         nav_fw: "Firmware",
         nav_wol: "Wake-on-LAN",
         nav_tools: "Tools",
+        nav_ping: "Ping",
+        ping_settings: "Settings",
+        ping_type: "Address type",
+        ping_host: "Hostname",
+        ping_target: "Target address",
+        ping_count: "Packet count",
+        ping_stop: "Stop",
+        ping_results: "Ping results",
+        ping_status: "Status",
+        ping_sent: "Packets sent",
+        ping_received: "Packets received",
+        ping_loss: "Packet loss",
+        ping_min: "Minimum RTT",
+        ping_max: "Maximum RTT",
+        ping_avg: "Average RTT",
+        ping_idle: "Ready",
+        ping_resolving: "Resolving hostname…",
+        ping_running: "Running…",
+        ping_done: "Completed",
+        ping_stopped: "Stopped",
+        ping_dns_failed: "DNS lookup failed",
+        ping_unreachable: "Target or gateway unreachable",
+        ping_invalid: "Enter a valid target address",
+        ping_read_failed: "Could not read Ping results",
         wol_title: "Wake-on-LAN",
         wol_intro: "Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.",
         wol_mac: "MAC address",
@@ -742,6 +766,30 @@ var LANG = {
         nav_fw: "固件",
         nav_wol: "网络唤醒",
         nav_tools: "工具",
+        nav_ping: "Ping",
+        ping_settings: "设置",
+        ping_type: "地址类型",
+        ping_host: "主机名",
+        ping_target: "目标地址",
+        ping_count: "发包次数",
+        ping_stop: "停止",
+        ping_results: "Ping 结果",
+        ping_status: "状态",
+        ping_sent: "已发送",
+        ping_received: "已接收",
+        ping_loss: "丢包率",
+        ping_min: "最小延迟",
+        ping_max: "最大延迟",
+        ping_avg: "平均延迟",
+        ping_idle: "就绪",
+        ping_resolving: "正在解析主机名…",
+        ping_running: "正在运行…",
+        ping_done: "已完成",
+        ping_stopped: "已停止",
+        ping_dns_failed: "DNS 解析失败",
+        ping_unreachable: "目标或网关不可达",
+        ping_invalid: "请输入有效的目标地址",
+        ping_read_failed: "无法读取 Ping 结果",
         wol_title: "网络唤醒",
         wol_intro: "向 MAC 地址发送魔术包。省略 VLAN 时使用管理 VLAN；VLAN 0 表示不带标签发送。",
         wol_mac: "MAC 地址",
@@ -2726,6 +2774,11 @@ var TABS = [{
     {
         id: "wol",
         icon: "M12 2v10M5.6 5.6a9 9 0 1012.8 0",
+        group: "tools"
+    },
+    {
+        id: "ping",
+        icon: "M3 12h4l3-7 4 14 3-7h4",
         group: "tools"
     },
     {
@@ -5807,6 +5860,79 @@ $("wolvlan").addEventListener("keydown", function(e) {
 tabHooks.wol = {
     enter: function() {
         $("wolmac").focus();
+    }
+};
+
+var pingTimer, pingGeneration = 0, pingActive = false, pingRequest = false;
+var pingLabels = ["ping_idle", "ping_resolving", "ping_running", "ping_done",
+    "ping_stopped", "ping_dns_failed", "ping_unreachable"];
+
+function pingButtons() {
+    $("ping-start").disabled = pingActive || pingRequest;
+    $("ping-stop").disabled = !pingActive || pingRequest;
+}
+
+function pingRefresh() {
+    clearTimeout(pingTimer);
+    var generation = ++pingGeneration;
+    getJSON("/ping.json").then(function(result) {
+        if (generation !== pingGeneration) return;
+        pingActive = result.status === 1 || result.status === 2;
+        $("ping-status").textContent = t(pingLabels[result.status]);
+        $("ping-sent").textContent = result.sent;
+        $("ping-received").textContent = result.received;
+        var settled = result.received + result.lost;
+        $("ping-loss").textContent = (settled ? Math.round(100 * result.lost / settled) : 0) + "%";
+        ["min", "max", "avg"].forEach(function(key) {
+            $("ping-" + key).textContent = result.received ? result[key] + " ms" : "—";
+        });
+        pingButtons();
+        if (pingActive) pingTimer = setTimeout(pingRefresh, 1000);
+    }).catch(function() {
+        if (generation !== pingGeneration) return;
+        $("ping-status").textContent = t("ping_read_failed");
+        pingTimer = setTimeout(pingRefresh, 2000);
+    });
+}
+
+function pingCommand(cmd) {
+    if (pingRequest) return;
+    clearTimeout(pingTimer);
+    ++pingGeneration;
+    pingRequest = true;
+    pingButtons();
+    postCmd(cmd, true).catch(function(error) {
+        toast(error.message, "err");
+    }).then(function() {
+        pingRequest = false;
+        pingButtons();
+        if (curTab === "ping") pingRefresh();
+    });
+}
+
+$("ping-form").addEventListener("submit", function(event) {
+    event.preventDefault();
+    var target = $("ping-target").value.trim();
+    var type = $("ping-type").value;
+    var count = $("ping-count").valueAsNumber;
+    var valid = type === "ip" ?
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(target) &&
+            target.split(".").every(function(part) { return Number(part) <= 255; }) :
+        /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.?$/i.test(target);
+    if (!valid || target.length > 47) {
+        toast(t("ping_invalid"), "err");
+        return;
+    }
+    if (!pingActive && Number.isInteger(count) && count >= 1 && count <= 65535)
+        pingCommand("ping " + type + " " + target + " " + count);
+});
+
+$("ping-stop").addEventListener("click", function() { pingCommand("ping stop"); });
+tabHooks.ping = {
+    enter: pingRefresh,
+    leave: function() {
+        clearTimeout(pingTimer);
+        ++pingGeneration;
     }
 };
 

@@ -10,6 +10,7 @@
 #include "uip/uip.h"
 #include "dns.h"
 #include "ntp.h"
+#include "ping.h"
 
 #pragma codeseg BANK3
 #pragma constseg BANK3
@@ -21,7 +22,6 @@
 #define NTP_UNIX_EPOCH	2208988800UL
 
 #define NTP_IDLE	0
-#define NTP_RESOLVE	1
 #define NTP_SEND	2
 #define NTP_WAIT	3
 
@@ -305,7 +305,8 @@ void ntp_callback(uint16_t lport) __banked __reentrant
 	}
 	switch (ntp_state.phase) {
 	case NTP_IDLE:
-		if (ntp_uptime() < ntp_state.next || dns_state.status == DNS_PENDING)
+		if (ntp_uptime() < ntp_state.next || dns_state.status == DNS_PENDING
+		    || ping_result.status == PING_RESOLVING)
 			return;
 		memcpy(dns_state.name, ntp_state.server, DNS_NAME_LEN);
 		dns_state.verbose = 0;

@@ -16,6 +16,7 @@
 #include "syslog.h"
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
+#include "ping.h"
 #include "rtl837x_phy.h"
 #include <test/support.h>
 #include "rtl837x_lacp.h"
@@ -69,6 +70,7 @@ const struct machine machine = {
 struct machine_runtime machine_detected = { .isRTL8373 = RTLP_TEST_IS8373 };
 
 /* ---- firmware state the modules read or write ---- */
+struct ping_result ping_result;
 uint8_t  outbuf[TCP_OUTBUF_SIZE];
 uint16_t slen;
 uint16_t management_vlan = 1;

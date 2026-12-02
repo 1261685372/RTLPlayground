@@ -31,6 +31,7 @@
 #include "phy.h"
 #include "syslog.h"
 #include "dns.h"
+#include "ping.h"
 #include "ntp.h"
 #include "timer.h"
 #include "httpd/page_impl.h"
@@ -1043,6 +1044,7 @@ void handle_rx(void)
 			if ((!management_vlan || management_vlan == rx_packet_vlan)
 			    && ((uip_buf[0] & 1) || !memcmp(uip_buf, uip_ethaddr.addr, 6))) {
 				uip_arp_ipin();
+				ping_reply();
 				uip_input();
 				if (uip_len) {
 					// Add ethernet frame
@@ -1286,6 +1288,7 @@ static void handle_tick(void)
 	}
 	health_phase(HEALTH_PH_SFP);
 	handle_tx();
+	ping_poll();
 	health_phase(HEALTH_PH_TX);
 	if (stp_enabled) {
 		uint8_t n = STP_CATCH_UP;
