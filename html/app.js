@@ -360,6 +360,9 @@ var LANG = {
         sy_dns_err: "Invalid DNS server IP",
         sy_dns_dhcp: "from DHCP: {ip}",
         sy_time: "Time",
+        sy_browser_sync: "Sync with browser",
+        sy_browser_synced: "Clock synced with the browser",
+        sy_manual_ago: "{n} min ago (manual)",
         sy_ntp: "NTP",
         sy_ntpsrv: "NTP server",
         sy_ntpsrv_p: "host name or IPv4 address",
@@ -1109,6 +1112,9 @@ var LANG = {
         sy_dns_err: "DNS 服务器 IP 地址无效",
         sy_dns_dhcp: "DHCP 下发：{ip}",
         sy_time: "时间",
+        sy_browser_sync: "与浏览器同步",
+        sy_browser_synced: "已与浏览器同步时间",
+        sy_manual_ago: "{n} 分钟前（手动同步）",
         sy_ntp: "NTP",
         sy_ntpsrv: "NTP 服务器",
         sy_ntpsrv_p: "主机名或 IPv4 地址",
@@ -1558,6 +1564,9 @@ var LANG = {
         sy_dns_err: "IP del servidor DNS no válida",
         sy_dns_dhcp: "desde DHCP: {ip}",
         sy_time: "Hora",
+        sy_browser_sync: "Sincronizar con el navegador",
+        sy_browser_synced: "Hora sincronizada con el navegador",
+        sy_manual_ago: "hace {n} min (manual)",
         sy_ntp: "NTP",
         sy_ntpsrv: "Servidor NTP",
         sy_ntpsrv_p: "nombre de host o dirección IPv4",
@@ -1913,6 +1922,9 @@ var LANG = {
         sy_dns_err: "Adresse IP du DNS invalide",
         sy_dns_dhcp: "émis par le DHCP: {ip}",
         sy_time: "Temps",
+        sy_browser_sync: "Synchroniser avec le navigateur",
+        sy_browser_synced: "Heure synchronisée avec le navigateur",
+        sy_manual_ago: "il y a {n} min (manuel)",
         sy_ntp: "NTP",
         sy_ntpsrv: "Serveur NTP",
         sy_ntpsrv_p: "Nom d'hôte ou adresse IPv4",
@@ -2316,6 +2328,9 @@ var LANG = {
         sy_dns_dhcp: "von DHCP: {ip}",
         sy_sysport_err: "Syslog-Port muss zwischen 1 und 65535 liegen",
         sy_time: "Uhrzeit",
+        sy_browser_sync: "Mit Browser synchronisieren",
+        sy_browser_synced: "Uhrzeit mit dem Browser synchronisiert",
+        sy_manual_ago: "vor {n} min (manuell)",
         sy_ntp: "NTP",
         sy_ntpsrv: "NTP-Server",
         sy_ntpsrv_p: "Hostname oder IPv4-Adresse",
@@ -5311,7 +5326,7 @@ function ntpTick() {
     function p(n) {
         return String(n).padStart(2, "0")
     }
-    $("sy-sync").textContent = t("sy_ago", {
+    $("sy-sync").textContent = t(ntpBase.manual ? "sy_manual_ago" : "sy_ago", {
         n: ntpBase.sync + Math.floor((Date.now() - ntpBase.at) / 60000)
     });
     $("sy-now").textContent = d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " +
@@ -5325,14 +5340,15 @@ function ntpLoad() {
     }).then(function(r) {
         var m = r.body.match(/NTP (on|off), server (\S*), address ([\d.]+), interval (\d+) min, timezone ([+-]\d\d:\d\d), dst (\w+)/);
         if (!m) return;
-        var x = r.body.match(/Time (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC([+-]\d\d:\d\d)( DST)?, synchronised (\d+) min ago/);
+        var x = r.body.match(/Time (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC([+-]\d\d:\d\d)( DST)?, synchronised (\d+) min ago(, manual)?/);
         $("sy-ntpaddr").textContent = m[3] === "0.0.0.0" ? "-" : m[3];
         if (x) {
             ntpBase = {
                 at: Date.now(),
                 ms: Date.UTC(+x[1], +x[2] - 1, +x[3], +x[4], +x[5], +x[6]),
                 tz: x[7] + (x[8] ? " DST" : ""),
-                sync: +x[9]
+                sync: +x[9],
+                manual: Boolean(x[10])
             };
             ntpTick();
         } else {
@@ -5378,6 +5394,18 @@ $("sy-ntpapply").addEventListener("click", function() {
     ]).then(ntpLoad).catch(function() {});
 });
 $("sy-ntprefresh").addEventListener("click", ntpLoad);
+$("sy-browser-sync").addEventListener("click", function() {
+    var button = this;
+    button.disabled = true;
+    postCmd("time set " + Math.floor(Date.now() / 1000), true).then(function() {
+        toast(t("sy_browser_synced"), "ok");
+        return ntpLoad();
+    }).catch(function(error) {
+        toast(error.message, "err");
+    }).finally(function() {
+        button.disabled = false;
+    });
+});
 tabHooks.system = {
     enter: function() {
         sysLoad();

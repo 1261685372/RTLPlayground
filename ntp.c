@@ -233,6 +233,15 @@ void ntp_stop(void) __banked
 }
 
 
+void ntp_set_time(uint32_t utc) __banked __reentrant
+{
+	ntp_state.utc = utc;
+	ntp_state.at = ntp_uptime();
+	ntp_state.stratum = 0;
+	ntp_state.synced = 1;
+}
+
+
 void ntp_show_time(void) __banked __reentrant
 {
 	int16_t off = ntp_state.offset;
@@ -272,9 +281,13 @@ void ntp_show_time(void) __banked __reentrant
 	ntp_t = ntp_uptime() - ntp_state.at;
 	ntp_divmod(60);
 	itoa_short(ntp_t);
-	print_string(" min ago, stratum ");
-	itoa_short(ntp_state.stratum);
-	write_char('\n');
+	if (ntp_state.stratum) {
+		print_string(" min ago, stratum ");
+		itoa_short(ntp_state.stratum);
+		write_char('\n');
+	} else {
+		print_string(" min ago, manual\n");
+	}
 }
 
 

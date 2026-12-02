@@ -480,9 +480,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <label class="row"><span class="lb" data-i18n="sy_ntpint">Poll interval [min]</span><input class="in sm" id="sy-ntpint" type="number" min="1" max="1440"></label>
           <label class="row"><span class="lb" data-i18n="sy_tz">Time zone</span><select class="in" id="sy-tz"></select></label>
           <label class="row"><span class="lb" data-i18n="sy_dst">Daylight saving</span><select class="in" id="sy-dst"><option value="off" data-i18n="c_offc">Off</option><option value="eu" data-i18n="sy_dst_eu">Europe</option><option value="us" data-i18n="sy_dst_us">United States</option></select></label>
-          <div style="display:flex;gap:10px;margin-top:8px">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
             <button class="ctl pri" id="sy-ntpapply" data-i18n="c_apply">Apply</button>
             <button class="ctl" id="sy-ntprefresh" data-i18n="c_refresh">Refresh</button>
+            <button class="ctl" id="sy-browser-sync" data-i18n="sy_browser_sync">Sync with browser</button>
           </div>
           <label class="row" style="margin-top:10px"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></label>
           <label class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></label>

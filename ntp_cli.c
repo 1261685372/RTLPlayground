@@ -65,10 +65,34 @@ static uint8_t ntp_cli_timezone(void) __reentrant
 }
 
 
+static uint8_t ntp_cli_set_time(void) __reentrant
+{
+	__xdata const uint8_t *s = &cmd_buffer[cmd_words_b[2]];
+	uint32_t utc = 0;
+	uint8_t digits = 0;
+
+	while (*s >= '0' && *s <= '9') {
+		uint8_t digit = *s++ - '0';
+		if (++digits > 10 || utc > (UINT32_MAX - digit) / 10)
+			return 0;
+		utc = utc * 10 + digit;
+	}
+	if (!digits || (*s && *s != ' '))
+		return 0;
+	ntp_set_time(utc);
+	return 1;
+}
+
+
 void ntp_parse(void) __banked __reentrant
 {
 	if (cmd_compare(0, "time")) {
-		ntp_show_time();
+		if (cmd_words_len == 1)
+			ntp_show_time();
+		else if (cmd_words_len != 3 || !cmd_compare(1, "set") || !ntp_cli_set_time()) {
+			err_status = ERR_INVALID_ARGUMENT;
+			print_string("Error: time [set <UTC Unix seconds>]\n");
+		}
 		return;
 	}
 	if (cmd_words_len < 2) {
