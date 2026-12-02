@@ -217,10 +217,10 @@
     "pcb": "2M_PCB23_V2_0"
   },
   {
-    "machine": "LIANGUO_2G5F4_10G2_V1_01_125MHZ",
+    "machine": "LIANGUO_2G5F4_10G2_V1_01",
     "friendly_name": "Lianguo 2G5F4_10G2 V1.01",
     "pcb": "LIANGUO_2G5F4_10G2_V1_01",
-    "profile_header": "machine/LIANGUO_2G5F4_10G2_V1_01_125MHZ.h"
+    "profile_header": "machine/LIANGUO_2G5F4_10G2_V1_01.h"
   },
   {
     "machine": "LIANGUO_HYWS_SGT0108S",
@@ -303,10 +303,10 @@
     "pcb": "S25G1109FP_V1_3"
   },
   {
-    "machine": "SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ",
+    "machine": "SEEKER_RTL_4GT_2S_PLUS_V1_03",
     "friendly_name": "SEEKER RTL-4GT-2S+ V1.03",
     "pcb": "SEEKER_RTL_4GT_2S_PLUS_V1_03",
-    "profile_header": "machine/SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ.h"
+    "profile_header": "machine/SEEKER_RTL_4GT_2S_PLUS_V1_03.h"
   },
   {
     "machine": "SODOLA_SL902_SWTGW124AS",

@@ -8,7 +8,7 @@ the Lianguo HYWS-SGT0108S 8+1 target.
 ## Build and startup
 
 ```sh
-make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01_125MHZ
+make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01
 ```
 
 The profile uses a 125 MHz CPU clock, single-IO Fast Read, the boot value

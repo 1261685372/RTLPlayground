@@ -5,8 +5,8 @@ Select the PCB revision rather than a similar brand or firmware label.
 
 | PCB | MACHINE | CPU | Hardware validation |
 |---|---|---|---|
-| Lianguo 2G5F4_10G2 V1.01 | `LIANGUO_2G5F4_10G2_V1_01_125MHZ` | 125 MHz | Boot confirmed; other checks not separately reported |
-| SEEKER RTL-4GT-2S+ V1.03 | `SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ` | 125 MHz | Owner reports normal operation |
+| Lianguo 2G5F4_10G2 V1.01 | `LIANGUO_2G5F4_10G2_V1_01` | 125 MHz | Boot confirmed; other checks not separately reported |
+| SEEKER RTL-4GT-2S+ V1.03 | `SEEKER_RTL_4GT_2S_PLUS_V1_03` | 125 MHz | Owner reports normal operation |
 | GRJ-4GT-2SX | `GRJ_4GT_2SX` | 125 MHz | Build verified, hardware testing pending |
 
 The Lianguo profile uses single-IO Flash Fast Read (`0x0b`, eight dummy
@@ -19,8 +19,8 @@ is inferred from the factory image and awaits physical verification.
 With the dependencies listed in the [README](../README.md), run:
 
 ```sh
-make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01_125MHZ
-make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ
+make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01
+make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03
 make CI=1 MACHINE=GRJ_4GT_2SX
 ```
 
@@ -31,7 +31,7 @@ on macOS use a suitable `gmake` or the project's Docker environment:
 ```sh
 docker build -t rtlplayground-dev .
 docker run --rm -v "$PWD:/workspace" rtlplayground-dev \
-    make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ
+    make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03
 ```
 
 The generated firmware is the 512 KiB `.bin` in `output/<MACHINE>/`.

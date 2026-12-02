@@ -8,7 +8,7 @@ the build target.
 ## Build and startup
 
 ```sh
-make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03_125MHZ
+make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03
 ```
 
 The target runs the management CPU at 125 MHz and uses nominal 9600 8N1
