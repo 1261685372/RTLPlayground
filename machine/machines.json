@@ -217,6 +217,18 @@
     "pcb": "2M_PCB23_V2_0"
   },
   {
+    "machine": "LIANGUO_2G5F4_10G2_V1_01",
+    "friendly_name": "Lianguo 2G5F4_10G2 V1.01",
+    "pcb": "LIANGUO_2G5F4_10G2_V1_01",
+    "profile_header": "machine/LIANGUO_2G5F4_10G2_V1_01.h"
+  },
+  {
+    "machine": "LIANGUO_2G5F4_10G2_V1_01_125MHZ",
+    "friendly_name": "Lianguo 2G5F4_10G2 V1.01",
+    "pcb": "LIANGUO_2G5F4_10G2_V1_01",
+    "profile_header": "machine/LIANGUO_2G5F4_10G2_V1_01_125MHZ.h"
+  },
+  {
     "machine": "LIANGUO_HYWS_SGT0108S",
     "friendly_name": "Lianguo HYWS-SGT0108S",
     "pcb": "2G5F_20G_V1_01"
