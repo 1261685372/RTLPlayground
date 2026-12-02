@@ -2030,7 +2030,7 @@ static __code const char * __code const storm_types[STORM_TYPES] = { "bcast", "m
 void parse_storm(void)
 {
 	uint8_t port, type, d;
-	__xdata uint32_t rate;
+	static __xdata uint32_t rate;
 	__xdata uint8_t *p;
 
 	if (cmd_words_len == 1)
@@ -2056,7 +2056,8 @@ void parse_storm(void)
 		d = *p++ - '0';
 		if (d > 9 || rate > 99999999)
 			goto err;
-		rate = (rate << 3) + (rate << 1) + d;
+		rate *= 10;
+		rate += d;
 	} while (*p != ' ' && *p != NUL);
 
 	if (cmd_compare(4, "pps")) {
