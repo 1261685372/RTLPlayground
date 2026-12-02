@@ -285,6 +285,9 @@ var LANG = {
         sy_dhcp_t: "Request address via DHCP",
         sy_services: "Services",
         sy_igmp: "IGMP snooping",
+        sy_dhcp_snoop: "DHCP snooping",
+        sy_dhcp_trust: "Trusted ports",
+        sy_dhcp_trust_required: "Select the port connected to the DHCP server.",
         sy_sysip: "server IP",
         sy_server: "Server",
         sy_port: "Port",
@@ -981,6 +984,9 @@ var LANG = {
         sy_dhcp_t: "通过 DHCP 获取地址",
         sy_services: "服务",
         sy_igmp: "IGMP 侦听",
+        sy_dhcp_snoop: "DHCP 侦听",
+        sy_dhcp_trust: "可信端口",
+        sy_dhcp_trust_required: "请选择连接 DHCP 服务器的端口。",
         sy_sysip: "服务器 IP",
         sy_server: "服务器",
         sy_port: "端口",
@@ -2459,6 +2465,15 @@ var CONF_CMDS = [
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
+    /^acl\s+\d{1,2}\s+\S.*$/,
+    /^acl\s+meter\s+\d{1,2}\s+\d+\s+(kbps|pps)\s+\d+(\s+ifg)?$/,
+    /^acl\s+field\s+\d{1,2}\s+(off(\s+\d{1,3})?|(raw|llc|ipv4|arp|ipv6|ip|l4)\s+\d{1,3})$/,
+    /^acl\s+default\s+(permit|drop(\s+\d)+)$/,
+    /^acl\s+counter\s+\d{1,2}\s+(mode\s+(bytes|packets)|width\s+(32|64))$/,
+    /^acl\s+gpio\s+([0-3]\s+(on|off)|polarity\s+(high|low))$/,
+    /^dhcp\s+snooping\s+(on|off)$/,
+    /^dhcp\s+snooping\s+trust(\s+\d)+$/,
+    /^dhcp\s+snooping\s+trust\s+none$/,
 ];
 
 function isConfCmd(line) {
@@ -4074,11 +4089,26 @@ function l2Key(e) {
 
 function l2Fetch() {
     $("l2count").textContent = t("l2_loading");
-    return l2Load().then(function(all) {
-        l2Rows = all;
-        l2Render();
+    var loading = l2Load(),
+        gen = l2Gen;
+    return loading.then(function(all) {
+        return getJSON("/dhcp_bindings.json").catch(function() {
+            return [];
+        }).then(function(bindings) {
+            if (gen !== l2Gen) return;
+            var addresses = {};
+            bindings.forEach(function(binding) {
+                addresses[binding.vlan + "/" + binding.mac.toLowerCase()] = binding.ip;
+            });
+            all.forEach(function(e) {
+                if (e.pport !== "CPU")
+                    e.ip = addresses[e.vlan + "/" + e.mac.toLowerCase()];
+            });
+            l2Rows = all;
+            l2Render();
+        });
     }).catch(function(e) {
-        if (e.message !== "stale") $("l2count").textContent = t("l2_failed")
+        if (gen === l2Gen && e.message !== "stale") $("l2count").textContent = t("l2_failed")
     });
 }
 
@@ -4097,13 +4127,16 @@ function l2Render() {
     var shown = 0;
     rows.forEach(function(e) {
         var ty = t(e.stat ? "l2_static" : "l2_learned");
-        var hay = (e.mac + " " + e.vlan + " " + e.where + " " + ty).toLowerCase();
+        var hay = (e.mac + " " + (e.ip || "") + " " + e.vlan + " " + e.where + " " + ty).toLowerCase();
         if (f && hay.indexOf(f) < 0) return;
         shown++;
         var tr = tb.insertRow();
         tr.insertCell().textContent = e.where;
         tr.insertCell().className = "mono";
         tr.cells[1].textContent = e.mac;
+        var ip = tr.insertCell();
+        ip.className = "mono";
+        ip.textContent = e.ip || "\u2014";
         tr.insertCell().textContent = e.vlan;
         tr.insertCell().textContent = ty;
         var dc = tr.insertCell();
@@ -4795,10 +4828,59 @@ function sysLoad() {
         if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
         if (sl[1]) $("sy-sysport").value = sl[1];
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
+        needPorts(dhcpSnoopRender);
     }).catch(function() {});
     cfgReload();
     dnsLoad();
 }
+
+function dhcpSnoopRender() {
+    if (typeof S.info.dhcp_snoop !== "boolean") return;
+    var container = $("sy-dhcp-trust-ports");
+    container.textContent = "";
+    S.ports.forEach(function(port) {
+        var checkbox = h("input", { type: "checkbox", value: port.port });
+        checkbox.checked = S.info.dhcp_trusted_ports.includes(port.port);
+        container.appendChild(h("label", null, [checkbox, document.createTextNode(String(port.port))]));
+    });
+    $("sy-dhcp-snoop-on").checked = S.info.dhcp_snoop;
+    $("sy-dhcp-snoop-apply").disabled = true;
+    $("sy-dhcp-snoop").disabled = false;
+}
+
+$("sy-dhcp-snoop").addEventListener("change", function() {
+    $("sy-dhcp-snoop-apply").disabled = false;
+});
+$("sy-dhcp-snoop-apply").addEventListener("click", function() {
+    var enabled = $("sy-dhcp-snoop-on").checked;
+    var ports = Array.from($("sy-dhcp-trust-ports").querySelectorAll("input:checked"), function(input) {
+        return Number(input.value);
+    }).sort(function(a, b) { return a - b; });
+    if (enabled && !ports.length) {
+        toast(t("sy_dhcp_trust_required"), "err");
+        return;
+    }
+    var trusted = new Set(S.info.dhcp_trusted_ports);
+    var commands = [];
+    if (!enabled && S.info.dhcp_snoop) commands.push("dhcp snooping off");
+    if (ports.length !== trusted.size || ports.some(function(port) { return !trusted.has(port); }))
+        commands.push("dhcp snooping trust " + (ports.join(" ") || "none"));
+    if (enabled && !S.info.dhcp_snoop) commands.push("dhcp snooping on");
+    if (!commands.length) {
+        this.disabled = true;
+        return;
+    }
+    var apply = this;
+    var controls = $("sy-dhcp-snoop");
+    controls.disabled = true;
+    postCmds(commands).catch(function(error) {
+        toast(error.message, "err");
+    }).then(pollInfo).then(dhcpSnoopRender).catch(function(error) {
+        toast(error.message, "err");
+        apply.disabled = false;
+        controls.disabled = false;
+    });
+});
 
 function dnsLoad() {
     return api("/cmd", {
@@ -5112,8 +5194,9 @@ var CONF_OVERWRITE = [
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
     /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -5156,11 +5239,22 @@ function mergeConf(base, texts) {
                 return;
             }
             if (line === "ip dhcp") drop(/^(netmask|gw|dns server) /);
+            if ((m = line.match(/^acl (\d{1,2}) off$/))) {
+                var n = +m[1];
+                do {
+                    drop(new RegExp("^acl " + n + " "));
+                    n++
+                } while (conf.some(function(c) {
+                    return c.indexOf("acl " + n + " and ") === 0
+                }));
+                return;
+            }
             if (!isConfCmd(line)) return;
             if ((m = line.match(/^port (\d{1,2}) name$/))) {
                 drop(new RegExp("^port " + m[1] + " name( |$)"));
                 return;
             }
+            if ((m = line.match(/^acl counter (\d{1,2}) /))) line = "acl counter " + ((+m[1]) & ~1) + line.slice(m[0].length - 1);
             if ((m = line.match(/^ingress (.+)$/))) {
                 if (/^[tua]$/.test(m[1])) {
                     drop(/^ingress /);
@@ -5213,22 +5307,33 @@ function mergeConf(base, texts) {
                     break;
                 }
             }
+            var at = conf.length,
+                mg = /^vlan \d{1,4} mgmt$/.test(line);
             for (var j = 0; j < CONF_OVERWRITE.length; j++) {
                 var rx = CONF_OVERWRITE[j];
                 if (rx.test(line)) {
                     var key = line.match(rx)[0];
-                    conf = conf.filter(function(item) {
-                        return !(item === key || (item.indexOf(key + " ") === 0 &&
-                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0));
+                    conf = conf.filter(function(item, i) {
+                        var hit = item === key || (mg && /^vlan \d{1,4} mgmt$/.test(item)) || (item.indexOf(key + " ") === 0 &&
+                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0);
+                        if (hit && i < at) at = i;
+                        return !hit;
                     });
                     break;
                 }
             }
-            if (/^vlan \d{1,4} mgmt$/.test(line)) drop(/^vlan \d{1,4} mgmt$/);
-            conf.push(line);
+            conf.splice(at, 0, line);
         });
     });
-    return conf;
+    var rules = conf.filter(function(c) {
+            return /^acl \d{1,2} /.test(c)
+        }).sort(function(a, b) {
+            return a.split(" ")[1] - b.split(" ")[1]
+        }),
+        k = 0;
+    return conf.map(function(c) {
+        return /^acl \d{1,2} /.test(c) ? rules[k++] : c
+    });
 }
 
 function writeConfig(txt, title, fromLog) {

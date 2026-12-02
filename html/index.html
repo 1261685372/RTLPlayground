@@ -349,7 +349,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <span class="small mut" id="l2count" style="align-self:center"></span>
         </div>
         <div class="scrollx"><table class="t" id="l2table">
-          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
+          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th>IPv4</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
           <tbody></tbody></table></div>
       </div>
     </section>
@@ -441,6 +441,15 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div class="card"><h2 data-i18n="sy_services">Services</h2>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_igmp">IGMP snooping</span>
             <span class="switch"><input type="checkbox" id="sy-igmp"><i></i></span></label>
+          <fieldset id="sy-dhcp-snoop" disabled style="border:0;padding:0;margin:0 0 10px;min-width:0">
+            <label class="row" style="justify-content:space-between"><span data-i18n="sy_dhcp_snoop">DHCP snooping</span>
+              <span class="switch"><input type="checkbox" id="sy-dhcp-snoop-on"><i></i></span></label>
+            <div class="row" id="sy-dhcp-trust" role="group" aria-labelledby="sy-dhcp-trust-label" style="display:flex;gap:8px;flex-wrap:wrap">
+              <span class="small mut" id="sy-dhcp-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
+              <span id="sy-dhcp-trust-ports" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+            </div>
+            <button class="ctl pri" id="sy-dhcp-snoop-apply" data-i18n="c_apply" disabled>Apply</button>
+          </fieldset>
           <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
             <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
           <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">

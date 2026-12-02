@@ -19,6 +19,7 @@
 #include "page_impl.h"
 #include "syslog.h"
 #include "dhcp.h"
+#include "rtl837x_dhcp_snoop.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -265,8 +266,20 @@ void send_basic_info(void)
 			send_sfp_info(1);
 		}
 	}
-	char_to_html('"');
-	char_to_html('}');
+	str_code_to_html("\",\"dhcp_snoop\":");
+	bool_to_json(dhcp_snoop_on);
+	str_code_to_html(",\"dhcp_trusted_ports\":[");
+	__bit first = true;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		uint8_t physical = machine.log_to_phys_port[port];
+		if (physical == NOP || !(dhcp_snoop_trust & ((uint16_t)1 << port)))
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		itoa_html(physical);
+	}
+	str_code_to_html("]}");
 }
 
 void send_vlan(uint16_t vlan)
@@ -360,6 +373,37 @@ err:
 	return true;
 }
 
+
+void send_dhcp_bindings(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	char_to_html('[');
+	__bit first = true;
+	for (uint8_t i = 0; i < DHCP_BIND_MAX; i++) {
+		__xdata const struct dhcp_binding *binding = &dhcp_bind[i];
+		if (binding->state != DHCP_BIND_BOUND)
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		str_code_to_html("{\"vlan\":");
+		itoa16_html(binding->vid);
+		str_code_to_html(",\"mac\":\"");
+		for (uint8_t j = 0; j < 6; j++) {
+			if (j)
+				char_to_html(':');
+			byte_to_html(binding->mac[j]);
+		}
+		str_code_to_html("\",\"ip\":\"");
+		for (uint8_t j = 0; j < 4; j++) {
+			if (j)
+				char_to_html('.');
+			itoa_html(binding->ip[j]);
+		}
+		str_code_to_html("\"}");
+	}
+	char_to_html(']');
+}
 
 void send_l2(uint16_t idx)
 {

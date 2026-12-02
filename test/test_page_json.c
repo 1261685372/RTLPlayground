@@ -12,6 +12,7 @@
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
+#include "rtl837x_dhcp_snoop.h"
 #include "machine.h"
 #include "page_impl.h"
 #include <test/support.h>
@@ -185,6 +186,60 @@ static void t_l2_page(void)
 	CHECK(balanced(), "every page is valid JSON");
 }
 
+static void t_dhcp_bindings(void)
+{
+	printf("[test] /dhcp_bindings.json exports confirmed IPv4 leases by VLAN and MAC\n");
+	memset(dhcp_bind, 0, sizeof(dhcp_bind));
+	out_reset();
+	send_dhcp_bindings();
+	CHECK(!strcmp(body(), "[]"), "empty binding table");
+
+	dhcp_bind[0] = (struct dhcp_binding){
+		.mac = {0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee},
+		.ip = {192, 168, 1, 101}, .vid = 1, .state = DHCP_BIND_BOUND,
+	};
+	dhcp_bind[1] = dhcp_bind[0];
+	dhcp_bind[1].vid = 257;
+	dhcp_bind[1].ip[2] = 2;
+	dhcp_bind[2] = dhcp_bind[0];
+	dhcp_bind[2].state = DHCP_BIND_PENDING;
+	out_reset();
+	send_dhcp_bindings();
+	CHECK(count("\"mac\":") == 2, "pending binding omitted");
+	CHECK(has("{\"vlan\":1,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.1.101\"}"),
+	      "VLAN 1 gets its own IP");
+	CHECK(has("{\"vlan\":257,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.2.101\"}"),
+	      "the same MAC in a different VLAN keeps a distinct IP");
+
+	for (uint8_t i = 0; i < DHCP_BIND_MAX; i++) {
+		dhcp_bind[i] = dhcp_bind[0];
+		dhcp_bind[i].vid = 4094;
+		dhcp_bind[i].mac[5] = i;
+		memset(dhcp_bind[i].ip, 254, sizeof(dhcp_bind[i].ip));
+	}
+	out_reset();
+	send_dhcp_bindings();
+	CHECK(count("\"mac\":") == DHCP_BIND_MAX && slen < TCP_OUTBUF_SIZE && balanced(),
+	      "the full binding table fits in one valid JSON response");
+}
+
+static void t_dhcp_snoop_status(void)
+{
+	printf("[test] /information.json reports the live DHCP snooping configuration\n");
+	hw_reset(); out_reset();
+	dhcp_snoop_on = 1;
+	dhcp_snoop_trust = (1 << 0) | (1 << 3);
+	send_basic_info();
+	CHECK(has("\"dhcp_snoop\":true,\"dhcp_trusted_ports\":[1,4]"), "trusted logical ports become front-panel numbers");
+	CHECK(balanced(), "valid JSON");
+
+	out_reset();
+	dhcp_snoop_on = 0;
+	dhcp_snoop_trust = 0;
+	send_basic_info();
+	CHECK(has("\"dhcp_snoop\":false,\"dhcp_trusted_ports\":[]"), "snooping off with no trusted ports");
+}
+
 extern uint8_t flash_image[CONFIG_LEN];
 extern uint32_t flash_bytes_read;
 
@@ -248,6 +303,8 @@ int main(void)
 	t_vlanlist();
 	t_l2();
 	t_l2_page();
+	t_dhcp_bindings();
+	t_dhcp_snoop_status();
 	t_status_counters();
 	t_status_macs();
 	t_config();
