@@ -580,8 +580,16 @@ static void parse_wol_schedule(void) __reentrant
 		host->last_day = 0;
 		return;
 	}
-	if (cmd_words_len != 7 || !parse_mac(cmd_words_b[4]) || !wol_mac_is_unicast())
+	if (cmd_words_len != 7)
 		goto invalid;
+	if (!parse_mac(cmd_words_b[4])) {
+		cmd_error("Invalid MAC address\n");
+		return;
+	}
+	if (!wol_mac_is_unicast()) {
+		cmd_error("Wake-on-LAN needs a unicast MAC address\n");
+		return;
+	}
 
 	uint16_t minute = WOL_NO_TIME;
 	if (!cmd_compare(3, "off")) {

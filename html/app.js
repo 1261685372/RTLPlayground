@@ -56,6 +56,7 @@ var LANG = {
         wol_load_err: "Could not load scheduled hosts",
         wol_sent: "Magic packet sent",
         wol_mac_err: "Enter a valid MAC address",
+        wol_unicast_err: "Enter the target network adapter’s unicast MAC address",
         wol_vlan_err: "VLAN must be 0-4094 or empty",
         nav_lldp: "LLDP",
         hdr_dirty: "unsaved changes",
@@ -464,6 +465,7 @@ var LANG = {
         wol_send: "マジックパケットを送信",
         wol_sent: "マジックパケットを送信しました",
         wol_mac_err: "有効な MAC アドレスを入力してください",
+        wol_unicast_err: "対象のネットワークアダプターのユニキャスト MAC アドレスを入力してください",
         wol_vlan_err: "VLAN は 0〜4094 または空欄にしてください",
         hdr_dirty: "未保存の変更",
         hdr_dirty_t: "実行中の設定が起動設定と異なります",
@@ -820,6 +822,7 @@ var LANG = {
         wol_load_err: "无法读取定时唤醒列表",
         wol_sent: "魔术包已发送",
         wol_mac_err: "请输入有效的 MAC 地址",
+        wol_unicast_err: "请输入目标网卡的单播 MAC 地址",
         wol_vlan_err: "VLAN 必须为 0-4094 或留空",
         nav_lldp: "LLDP",
         hdr_dirty: "未保存的更改",
@@ -1227,6 +1230,7 @@ var LANG = {
         wol_send: "Enviar magic packet",
         wol_sent: "Magic packet enviado",
         wol_mac_err: "Introduce una dirección MAC válida",
+        wol_unicast_err: "Introduce la dirección MAC unicast del adaptador de destino",
         wol_vlan_err: "La VLAN debe ser 0-4094 o estar vacía",
         hdr_dirty: "cambios sin guardar",
         hdr_dirty_t: "La configuración en ejecución difiere de la guardada",
@@ -1635,6 +1639,7 @@ var LANG = {
         wol_send: "Envoyer le magic packet",
         wol_sent: "Magic packet envoyé",
         wol_mac_err: "Saisissez une adresse MAC valide",
+        wol_unicast_err: "Saisissez l’adresse MAC unicast de la carte réseau cible",
         wol_vlan_err: "La VLAN doit être comprise entre 0 et 4094, ou vide",
         nav_lldp: "Couche de Liaison",
         hdr_dirty: "Changements non sauvegardés",
@@ -2042,6 +2047,7 @@ var LANG = {
         wol_send: "Magic Packet senden",
         wol_sent: "Magic Packet gesendet",
         wol_mac_err: "Gültige MAC-Adresse eingeben",
+        wol_unicast_err: "Geben Sie die Unicast-MAC-Adresse des Zielnetzwerkadapters ein",
         wol_vlan_err: "VLAN muss 0-4094 oder leer sein",
         hdr_dirty: "ungespeicherte Änderungen",
         hdr_dirty_t: "Laufende Konfiguration weicht von der Startkonfiguration ab",
@@ -5931,12 +5937,17 @@ function wolTarget(macInput, vlanInput) {
         toast(t("wol_mac_err"), "err");
         return;
     }
+    mac = mac.replace(/-/g, ":");
+    if ((parseInt(mac.slice(0, 2), 16) & 1) || mac === "00:00:00:00:00:00") {
+        toast(t("wol_unicast_err"), "err");
+        return;
+    }
     if (vlanInput.validity.badInput || (vlan !== "" &&
         (!/^\d{1,4}$/.test(vlan) || +vlan > 4094))) {
         toast(t("wol_vlan_err"), "err");
         return;
     }
-    return {mac: mac.replace(/-/g, ":"), vlan: vlan === "" ? "auto" : String(+vlan)};
+    return {mac: mac, vlan: vlan === "" ? "auto" : String(+vlan)};
 }
 
 function wolSend(macInput, vlanInput) {
