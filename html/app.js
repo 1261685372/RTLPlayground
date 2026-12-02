@@ -252,6 +252,8 @@ var LANG = {
         v_mgmt_d: "The switch will start tagging its own traffic with that VLAN. If the port you are connected through does not carry it, this page becomes unreachable and the setting can only be undone over the console.",
         v_mgmt_tt: "The management VLAN cannot be deleted, you need to assign management to another VLAN first.",
         l2_title: "IP/MAC table",
+        l2_aging: "Aging time",
+        l2_aging_hint: "Seconds (1–13107, default ≈300)",
         l2_filter: "filter...",
         l2_hostname: "Hostname",
         l2_flush: "Flush learned entries",
@@ -629,6 +631,8 @@ var LANG = {
         v_mgmt_q: "VLAN {n} を管理 VLAN に設定しますか?",
         v_mgmt_d: "スイッチは自身のトラフィックにこの VLAN のタグを付けるようになります。接続中のポートがこの VLAN を通さない場合、このページにアクセスできなくなり、コンソールからしか元に戻せません。",
         l2_title: "IP/MAC テーブル",
+        l2_aging: "エージング時間",
+        l2_aging_hint: "秒（1–13107、既定値 約300）",
         l2_filter: "フィルタ...",
         l2_hostname: "ホスト名",
         l2_flush: "学習エントリを消去",
@@ -1004,6 +1008,8 @@ var LANG = {
         v_mgmt_d: "交换机将开始为自身流量打上该 VLAN 标签。如果您所连接的端口不属于该 VLAN，本页面将无法访问，且只能通过控制台撤销此设置。",
         v_mgmt_tt: "无法删除管理 VLAN，请先将管理功能分配给另一个 VLAN。",
         l2_title: "IP/MAC 地址表",
+        l2_aging: "老化时间",
+        l2_aging_hint: "秒（1–13107，默认约 300）",
         l2_filter: "筛选...",
         l2_hostname: "主机名",
         l2_flush: "清除学习条目",
@@ -1380,6 +1386,8 @@ var LANG = {
         v_mgmt_q: "¿Establecer VLAN {n} como VLAN de gestión?",
         v_mgmt_d: "El switch empezará a etiquetar su propio tráfico con esa VLAN. Si el puerto por el que te conectas no la transporta, esta página dejará de ser accesible y el ajuste solo podrá deshacerse por la consola.",
         l2_title: "Tabla IP/MAC",
+        l2_aging: "Tiempo de envejecimiento",
+        l2_aging_hint: "Segundos (1–13107, valor predeterminado ≈300)",
         l2_filter: "filtrar...",
         l2_hostname: "Nombre de host",
         l2_flush: "Vaciar entradas aprendidas",
@@ -1817,6 +1825,8 @@ var LANG = {
         v_mgmt_d: "Ce commutateur commencera par taguer son propre trafic avec ce VLAN. Si le port avec lequel vous êtes connecté ne le permet pas, cette page deviendra inaccessible et les paramètres ne pourront plus être changés que via la console.",
         v_mgmt_tt: "Le VLAN de management VLAN ne peut pas être supprimé, vous devez d’abord assigner un autre VLAN de management.",
         l2_title: "Table IP/MAC",
+        l2_aging: "Temps de vieillissement",
+        l2_aging_hint: "Secondes (1–13107, valeur par défaut ≈300)",
         l2_filter: "filtre...",
         l2_hostname: "Nom d’hôte",
         l2_flush: "Effacer les entrées apprises",
@@ -2222,6 +2232,8 @@ var LANG = {
         v_mgmt_d: "Der Switch versieht dann seinen eigenen Verkehr mit diesem VLAN-Tag. Führt der Port, über den du verbunden bist, dieses VLAN nicht, ist diese Seite nicht mehr erreichbar und die Einstellung lässt sich nur noch über die serielle Konsole zurücknehmen.",
         v_mgmt_tt: "Das Management-VLAN lässt sich nicht löschen. Lege zuerst ein anderes VLAN als Management-VLAN fest.",
         l2_title: "IP/MAC-Tabelle",
+        l2_aging: "Alterungszeit",
+        l2_aging_hint: "Sekunden (1–13107, Standard ≈300)",
         l2_filter: "filtern...",
         l2_hostname: "Hostname",
         l2_flush: "Gelernte Einträge löschen",
@@ -2603,6 +2615,7 @@ var CONF_CMDS = [
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+p2p\s+(auto|on|off)$/,
     /^igmp\s+(on|off)$/,
     /^mtu\s+\d+\s+\d+$/,
+    /^l2\s+aging\s+\d+$/,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
@@ -4387,6 +4400,28 @@ $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
         l2Render();
     });
 });
+function l2Aging(cmd) {
+    var input = $("l2aging"), apply = $("l2aging-apply");
+    apply.disabled = true;
+    input.disabled = true;
+    return postCmd(cmd, true).then(function(r) {
+        var value = r.body.match(/^MAC aging time: (\d+) s/m);
+        if (!value) return;
+        input.value = value[1];
+        if (cmd !== "l2 aging") toast(t("t_applied", {c: t("l2_aging")}), "ok");
+    }).catch(function(error) {
+        toast(error.message, "err");
+    }).finally(function() {
+        input.disabled = false;
+        apply.disabled = false;
+    });
+}
+
+$("l2aging-form").addEventListener("submit", function(event) {
+    event.preventDefault();
+    var input = $("l2aging");
+    if (!input.disabled && input.reportValidity()) l2Aging("l2 aging " + input.valueAsNumber);
+});
 $("l2filter").addEventListener("input", l2Render);
 $("l2refresh").addEventListener("click", function() {
     l2Fetch()
@@ -4400,6 +4435,7 @@ $("l2flush").addEventListener("click", function() {
 });
 tabHooks.l2 = {
     enter: function() {
+        l2Aging("l2 aging");
         needPorts(function() {
             l2Fetch()
         })
@@ -5429,7 +5465,7 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^l2\s+aging\b/, /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
 var CONF_TOGGLE = [/^(dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];

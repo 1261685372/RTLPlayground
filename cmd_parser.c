@@ -1185,6 +1185,36 @@ void parse_port(void)
 }
 
 
+static void parse_l2_aging(void) __reentrant
+{
+	if (cmd_words_len == 3) {
+		uint8_t idx = cmd_words_b[2];
+		uint8_t digits = atoi_short(idx);
+		if (!digits || (cmd_buffer[idx + digits] && cmd_buffer[idx + digits] != ' ') ||
+		    !atoi_results_short || atoi_results_short > 13107)
+			goto invalid;
+
+		/* The low 16 bits use 200 ms units. */
+		uint16_t ticks = atoi_results_short * 5;
+		reg_read_m(RTL837X_L2_AGE_CTRL);
+		sfr_data[2] = ticks >> 8;
+		sfr_data[3] = ticks;
+		reg_write_m(RTL837X_L2_AGE_CTRL);
+	} else if (cmd_words_len != 2) {
+		goto invalid;
+	}
+
+	reg_read_m(RTL837X_L2_AGE_CTRL);
+	print_string("MAC aging time: ");
+	itoa_short(SFR_DATA_U16 / 5);
+	print_string(" s\n");
+	return;
+
+invalid:
+	cmd_error("l2 aging [1-13107 seconds]\n");
+}
+
+
 void parse_mtu(void)
 {
 	uint8_t p;
@@ -2161,6 +2191,8 @@ void cmd_parser(void) __banked
 		} else if (cmd_compare(0, "l2")) {
 			if (cmd_compare(1, "forget"))
 				port_l2_forget();
+			else if (cmd_compare(1, "aging"))
+				parse_l2_aging();
 			else
 				port_l2_learned();
 		} else if (cmd_compare(0, "igmp")) {

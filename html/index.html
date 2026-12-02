@@ -353,6 +353,15 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     </section>
 
     <section class="tab" id="tab-l2">
+      <div class="card">
+        <form class="row" id="l2aging-form">
+          <label class="row"><span data-i18n="l2_aging">Aging time</span>
+            <input class="in sm" id="l2aging" type="number" min="1" max="13107" required disabled>
+            <span class="small mut" data-i18n="l2_aging_hint">Seconds (1–13107, default ≈300)</span>
+          </label>
+          <button class="ctl pri" id="l2aging-apply" data-i18n="c_apply" disabled>Apply</button>
+        </form>
+      </div>
       <div class="card"><h2><span data-i18n="l2_title">IP/MAC table</span>
         <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
         <div style="display:flex;gap:10px;margin-bottom:10px">
