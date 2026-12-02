@@ -8,19 +8,16 @@ the Lianguo HYWS-SGT0108S 8+1 target.
 ## Build and startup
 
 ```sh
-make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01
-# Optional 125 MHz profile:
 make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01_125MHZ
 ```
 
-The default uses 20.8 MHz, single-IO Fast Read, the boot value of the
-fast-SPI bit, and nominal 9600 8N1 UART. The optional profile uses 125 MHz
-with the same Flash policy and UART baud rate. Timer2 remains at 200 Hz.
+The profile uses a 125 MHz CPU clock, single-IO Fast Read, the boot value
+of the fast-SPI bit, and nominal 9600 8N1 UART. Timer2 runs at 200 Hz.
 See [build profiles](../adapted_targets.md) for dependencies and outputs.
 
 An initial 125 MHz build that also enabled fast SPI and Dual-SPI failed:
 no LEDs or Ethernet link. Restoring the stock image restored operation.
-The 20.8 MHz/SIO profile passed the owner's boot, 2.5G/10G link, LED,
+The retired 20.8 MHz/SIO profile passed the owner's boot, 2.5G/10G link, LED,
 configuration save, software restart and power-cycle checks. The later
 125 MHz/SIO profile also boots. Its other functions and long-term stability
 were not separately reported. The first failure's cause remains unisolated;
