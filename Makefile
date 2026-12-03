@@ -225,7 +225,6 @@ SRCS = \
 	sfp.c \
 	dns.c \
 	dns_cli.c \
-	sessions.c \
 	ntp.c \
 	ntp_cli.c \
 	ping.c \
@@ -262,6 +261,7 @@ SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
 	httpd/html_out.c \
+	httpd/sessions.c \
 	httpd/page_stp.c
 SRCS += \
 	uip/uip.c \

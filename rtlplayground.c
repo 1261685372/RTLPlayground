@@ -27,6 +27,7 @@
 #include "uip/uipopt.h"
 #include "uip/uip.h"
 #include "uip/uip_arp.h"
+#include "uip/uip-split.h"
 #include "machine.h"
 #include "phy.h"
 #include "syslog.h"
@@ -1047,11 +1048,8 @@ void handle_rx(void)
 				uip_arp_ipin();
 				ping_reply();
 				uip_input();
-				if (uip_len) {
-					// Add ethernet frame
-					uip_arp_out();
-					tcpip_output();
-				}
+				if (uip_len)
+					uip_split_output();
 			}
 		} else {
 #ifdef RXTXDBG
@@ -1070,8 +1068,7 @@ void handle_tx(void)
 #ifdef RXTXDBG
 			write_char('.'); print_short(i);
 #endif
-			uip_arp_out();
-			tcpip_output();
+			uip_split_output();
 		}
 	}
 	for(uint8_t i = 0; i < UIP_UDP_CONNS; i++) {
