@@ -1158,6 +1158,7 @@ extern u16_t uip_urglen, uip_surglen;
  */
 struct uip_conn {
   uip_ipaddr_t ripaddr;   /**< The IP address of the remote host. */
+  uip_ipaddr_t lipaddr;   /**< Local address selected when opening the TCP connection. */
   
   u16_t lport;        /**< The local TCP port, in network byte order. */
   u16_t rport;        /**< The local remote TCP port, in network byte
@@ -1533,6 +1534,13 @@ struct uip_udpip_hdr {
 							  header */
 #define UIP_TCPIP_HLEN UIP_IPTCPH_LEN
 
+
+extern __xdata uip_ipaddr_t uip_secondary_addr, uip_secondary_mask;
+
+#define uip_secondary_matches(addr) \
+  ((uip_secondary_addr[0] || uip_secondary_addr[1]) && \
+   !uip_ipaddr_cmpx(uip_secondary_addr, uip_hostaddr) && \
+   uip_ipaddr_cmpx((addr), uip_secondary_addr))
 
 #if UIP_FIXEDADDR
 extern __xdata uip_ipaddr_t uip_hostaddr, uip_netmask, uip_draddr;

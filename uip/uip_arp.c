@@ -244,12 +244,9 @@ uip_arp_ipin(void) __banked
 {
   /* Only insert/update an entry if the source IP address of the
      incoming IP packet comes from a host on the local network. */
-  if((IPBUF->srcipaddr[0] & uip_netmask[0]) !=
-     (uip_hostaddr[0] & uip_netmask[0])) {
-    return;
-  }
-  if((IPBUF->srcipaddr[1] & uip_netmask[1]) !=
-     (uip_hostaddr[1] & uip_netmask[1])) {
+  if(!uip_ipaddr_maskcmp(IPBUF->srcipaddr, uip_hostaddr, uip_netmask) &&
+     !(uip_secondary_matches(IPBUF->destipaddr) &&
+       uip_ipaddr_maskcmp(IPBUF->srcipaddr, uip_secondary_addr, uip_secondary_mask))) {
     return;
   }
   uip_arp_update(IPBUF->srcipaddr, &(BUF->ethhdr.src));
@@ -280,7 +277,7 @@ uip_arp_ipin(void) __banked
  */
 /*-----------------------------------------------------------------------------------*/
 static void
-uip_arp_input(uint8_t learn)
+uip_arp_input(__xdata uint8_t learn)
 {
 
   if(uip_len < sizeof(struct arp_hdr_i)) {
@@ -293,7 +290,8 @@ uip_arp_input(uint8_t learn)
   case HTONS(ARP_REQUEST):
     /* ARP request. If it asked for our address, we send out a
        reply. */
-    if(uip_ipaddr_cmpx(BUF->dipaddr, uip_hostaddr)) {
+    if(uip_ipaddr_cmpx(BUF->dipaddr, uip_hostaddr) ||
+       (learn && uip_secondary_matches(BUF->dipaddr))) {
       /* First, we register the one who made the request in our ARP
 	 table, since it is likely that we will do more communication
 	 with this host in the future. */
@@ -308,10 +306,10 @@ uip_arp_input(uint8_t learn)
       memcpy(BUF_O->ethhdr.src.addr, uip_ethaddr.addr, 6);
       memcpy(BUF_O->ethhdr.dest.addr, BUF->dhwaddr.addr, 6);
       
-      BUF_O->dipaddr[0] = BUF->sipaddr[0];
-      BUF_O->dipaddr[1] = BUF->sipaddr[1];
-      BUF_O->sipaddr[0] = uip_hostaddr[0];
-      BUF_O->sipaddr[1] = uip_hostaddr[1];
+      /* Input and output IP fields overlap in the shared buffer. */
+      uip_ipaddr_copy(ipaddr, BUF->dipaddr);
+      uip_ipaddr_copy(BUF_O->dipaddr, BUF->sipaddr);
+      uip_ipaddr_copy(BUF_O->sipaddr, ipaddr);
 
       BUF_O->ethhdr.type = HTONS(UIP_ETHTYPE_ARP);
       uip_len = sizeof(struct arp_hdr_o);
@@ -320,7 +318,8 @@ uip_arp_input(uint8_t learn)
   case HTONS(ARP_REPLY):
     /* ARP reply. We insert or update the ARP table if it was meant
        for us. */
-    if(uip_ipaddr_cmpx(BUF->dipaddr, uip_hostaddr)) {
+    if(uip_ipaddr_cmpx(BUF->dipaddr, uip_hostaddr) ||
+       (learn && uip_secondary_matches(BUF->dipaddr))) {
       if (learn)
         uip_arp_update(BUF->sipaddr, &BUF->shwaddr);
     }
@@ -382,6 +381,7 @@ uip_arp_out(void) __banked
 {
   __xdata struct arp_entry *tabptr;
   uint8_t i;
+  __xdata uint8_t secondary = uip_secondary_matches(IPBUF->srcipaddr);
 
   /* Find the destination IP address in the ARP table and construct
      the Ethernet header. If the destination IP addres isn't on the
@@ -395,7 +395,9 @@ uip_arp_out(void) __banked
     memcpyc(IPBUF->ethhdr.dest.addr, broadcast_ethaddr.addr, 6);
   } else {
     /* Check if the destination address is on the local network. */
-    if(!uip_ipaddr_maskcmp(IPBUF->destipaddr, uip_hostaddr, uip_netmask)) {
+    if(secondary) {
+      uip_ipaddr_copy(ipaddr, IPBUF->destipaddr);
+    } else if(!uip_ipaddr_maskcmp(IPBUF->destipaddr, uip_hostaddr, uip_netmask)) {
       /* Destination address was not on the local network, so we need to
 	 use the default router's IP address instead of the destination
 	 address when determining the MAC address. */
@@ -422,7 +424,10 @@ uip_arp_out(void) __banked
       memcpy(BUF_O->shwaddr.addr, uip_ethaddr.addr, 6);
     
       uip_ipaddr_copy(BUF_O->dipaddr, ipaddr);
-      uip_ipaddr_copy(BUF_O->sipaddr, uip_hostaddr);
+      if(secondary)
+        uip_ipaddr_copy(BUF_O->sipaddr, uip_secondary_addr);
+      else
+        uip_ipaddr_copy(BUF_O->sipaddr, uip_hostaddr);
       BUF_O->opcode = HTONS(ARP_REQUEST); /* ARP request. */
       BUF_O->hwtype = HTONS(ARP_HWTYPE_ETH);
       BUF_O->protocol = HTONS(UIP_ETHTYPE_IP);

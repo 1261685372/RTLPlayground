@@ -24,6 +24,7 @@
 
 #include "httpd.h"
 #include "uip.h"
+#include "uip_arp.h"
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_flash.h"
@@ -318,6 +319,9 @@ static int harvest(void)
 	return plen;
 }
 
+static uint16_t client_subnet = 0x0a00;
+static uint16_t server_host = 0x0001;
+
 static void client_send(uint8_t flags, const char *payload, int plen)
 {
 	int hlen = 20;
@@ -336,8 +340,8 @@ static void client_send(uint8_t flags, const char *payload, int plen)
 	TCPH->ttl = 64;
 	TCPH->proto = UIP_PROTO_TCP;
 	TCPH->ipchksum = 0;
-	TCPH->srcipaddr[0] = hton16(0x0a00); TCPH->srcipaddr[1] = hton16(0x0002);
-	TCPH->destipaddr[0] = hton16(0x0a00); TCPH->destipaddr[1] = hton16(0x0001);
+	TCPH->srcipaddr[0] = hton16(client_subnet); TCPH->srcipaddr[1] = hton16((server_host & 0xff00) | 2);
+	TCPH->destipaddr[0] = hton16(client_subnet); TCPH->destipaddr[1] = hton16(server_host);
 	TCPH->srcport = hton16(40000);
 	TCPH->destport = hton16(80);
 	wr32(TCPH->seqno, cli_seq);
@@ -1935,12 +1939,74 @@ static void scenario_upload_broken_matches(void)
 	      "upload: repeated partial delimiters are staged as payload");
 }
 
+static void scenario_secondary_ipv4(void)
+{
+	static const uint8_t client_mac[] = {2, 0, 0, 0, 0, 2};
+	static const uint8_t alias_ip[] = {192, 168, 10, 7};
+	static const uint8_t client_ip[] = {192, 168, 10, 2};
+	static const uint8_t arp_header[] = {0, 1, 8, 0, 6, 4, 0, 1};
+	uint8_t *arp = uip_buf + UIP_LLH_LEN;
+	uip_ipaddr_t primary;
+	uip_ipaddr_copy(primary, uip_hostaddr);
+	memcpy(uip_secondary_addr, alias_ip, 4);
+	memcpy(uip_secondary_mask, (uint8_t[]){255, 255, 255, 0}, 4);
+	uip_hostaddr[0] = uip_hostaddr[1] = 0;
+
+	memset(uip_buf, 0, UIP_LLH_LEN + 28);
+	memcpy(arp, arp_header, sizeof(arp_header));
+	memcpy(arp + 8, client_mac, 6);
+	memcpy(arp + 14, client_ip, 4);
+	memcpy(arp + 24, alias_ip, 4);
+	uip_len = UIP_LLH_LEN + 28;
+	uip_arp_arpin();
+	arp = uip_buf + RTL_FRAME_DESC_SIZE + 14;
+	CHECK(uip_len == 42 && arp[7] == 2 && !memcmp(arp + 14, alias_ip, 4),
+	      "secondary IPv4 answers ARP before DHCP assigns a primary address");
+
+	memset(TCPH, 0, 28);
+	TCPH->vhl = 0x45;
+	TCPH->ttl = 64;
+	TCPH->proto = UIP_PROTO_ICMP;
+	TCPH->len[1] = 28;
+	memcpy(TCPH->srcipaddr, client_ip, 4);
+	memcpy(TCPH->destipaddr, alias_ip, 4);
+	((uint8_t *)TCPH)[20] = 8;
+	uip_len = UIP_LLH_LEN + 28;
+	uip_input();
+	CHECK(uip_len == 28 && ((uint8_t *)TCPH)[20] == 0 &&
+	      !memcmp(TCPH->srcipaddr, alias_ip, 4),
+	      "ICMP echo replies use the addressed secondary IP");
+
+	client_subnet = 0xc0a8;
+	server_host = 0x0a07;
+	/* The client helper uses host 10.2 when the destination is the alias. */
+	session_start(SMALL_WINDOW);
+	CHECK(cli_rcv_nxt && !memcmp(uip_conns[0].lipaddr, alias_ip, 4),
+	      "TCP connects to the alias while primary DHCP is pending");
+	memcpy(uip_hostaddr, (uint8_t[]){192, 168, 9, 189}, 4);
+	request_file(SMALL_WINDOW);
+	CHECK(last_tx_len > 0 && !memcmp(TCPH->srcipaddr, alias_ip, 4),
+	      "a pre-existing HTTP connection replies from the alias after DHCP assigns an address");
+	uip_conns[0].timer = 0;
+	for (int i = 0; i < UIP_RTO_PERIODS && !uip_len; ++i)
+		uip_periodic(0);
+	CHECK(uip_len > 0 && !memcmp(TCPH->srcipaddr, alias_ip, 4),
+	      "HTTP retransmission keeps the secondary source address");
+
+	uip_ipaddr_copy(uip_hostaddr, primary);
+	memset(uip_secondary_addr, 0, sizeof(uip_secondary_addr));
+	memset(uip_secondary_mask, 0, sizeof(uip_secondary_mask));
+	client_subnet = 0x0a00;
+	server_host = 0x0001;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc > 1 && !strcmp(argv[1], "-v"))
 		verbose = 1;
 
 	printf("== httpd: accounting for the bytes actually sent ==\n");
+	scenario_secondary_ipv4();
 	scenario_steady_window();
 	scenario_request_with_handshake_ack();
 	scenario_shrinking_window();

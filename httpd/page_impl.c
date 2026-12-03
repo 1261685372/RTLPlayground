@@ -200,25 +200,28 @@ void sfp_send_data(uint8_t slot, uint8_t reg, uint8_t len)
 }
 
 
+static void ipv4_info_to_html(const __xdata uint16_t *addr)
+{
+	itoa_html(addr[0]); char_to_html('.');
+	itoa_html(addr[0] >> 8); char_to_html('.');
+	itoa_html(addr[1]); char_to_html('.');
+	itoa_html(addr[1] >> 8);
+}
+
 void send_basic_info(void)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("send_basic_info called\n");
 	str_code_to_html("{" JSONQUOTE("ip_address") ":\"");
-	itoa_html(uip_hostaddr[0]); char_to_html('.');
-	itoa_html(uip_hostaddr[0] >> 8); char_to_html('.');
-	itoa_html(uip_hostaddr[1]); char_to_html('.');
-	itoa_html(uip_hostaddr[1] >> 8);
+	ipv4_info_to_html(uip_hostaddr);
 	str_code_to_html("\"," JSONQUOTE("ip_gateway") ":\"");
-	itoa_html(uip_draddr[0]); char_to_html('.');
-	itoa_html(uip_draddr[0] >> 8); char_to_html('.');
-	itoa_html(uip_draddr[1]); char_to_html('.');
-	itoa_html(uip_draddr[1] >> 8);
+	ipv4_info_to_html(uip_draddr);
 	str_code_to_html("\"," JSONQUOTE("ip_netmask") ":\"");
-	itoa_html(uip_netmask[0]); char_to_html('.');
-	itoa_html(uip_netmask[0] >> 8); char_to_html('.');
-	itoa_html(uip_netmask[1]); char_to_html('.');
-	itoa_html(uip_netmask[1] >> 8);
+	ipv4_info_to_html(uip_netmask);
+	str_code_to_html("\"," JSONQUOTE("ip2_address") ":\"");
+	ipv4_info_to_html(uip_secondary_addr);
+	str_code_to_html("\"," JSONQUOTE("ip2_netmask") ":\"");
+	ipv4_info_to_html(uip_secondary_mask);
 	str_code_to_html("\"," JSONQUOTE("syslog_server") ":\"");
 	itoa_html(syslog_state.server_ip[0]); char_to_html('.');
 	itoa_html(syslog_state.server_ip[1]); char_to_html('.');

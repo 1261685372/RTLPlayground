@@ -453,6 +453,40 @@ static void cmd_error(__code const char *msg)
 }
 
 
+static void parse_secondary_ip(void)
+{
+	__xdata uip_ipaddr_t address;
+	uint8_t len;
+
+	if (cmd_words_len == 2 && cmd_compare(1, "off")) {
+		uip_secondary_addr[0] = uip_secondary_addr[1] = 0;
+		uip_secondary_mask[0] = uip_secondary_mask[1] = 0;
+		return;
+	}
+	if (cmd_words_len != 3)
+		goto invalid;
+	len = parse_ip(cmd_words_b[1]);
+	if (!len || !ip[0] || ip[0] == 127 || ip[0] >= 224)
+		goto invalid;
+	uip_ipaddr(address, ip[0], ip[1], ip[2], ip[3]);
+	if (!parse_ip(cmd_words_b[2]) || !ip[0])
+		goto invalid;
+
+	/* Once a subnet mask has a zero bit, all following bits must be zero. */
+	for (uint8_t i = 0; i < 4; ++i) {
+		uint8_t host_bits = ~ip[i];
+		if ((host_bits & (host_bits + 1)) || (host_bits && i < 3 && ip[i + 1]))
+			goto invalid;
+	}
+
+	uip_ipaddr(uip_secondary_mask, ip[0], ip[1], ip[2], ip[3]);
+	uip_ipaddr_copy(uip_secondary_addr, address);
+	return;
+
+invalid:
+	cmd_error("Usage: ip2 <unicast-ip> <subnet-mask> | ip2 off\n");
+}
+
 static uint8_t name_char(uint8_t c)
 {
 	if (c < 0x20 || c > 0x7e || c == '"' || c == '\\')
@@ -2345,6 +2379,8 @@ void cmd_parser(void) __banked
 			dns_parse();
 		} else if (cmd_compare(0, "ntp") || cmd_compare(0, "time")) {
 			ntp_parse();
+		} else if (cmd_compare(0, "ip2")) {
+			parse_secondary_ip();
 		} else if (cmd_compare(0, "ip")) {
 			if (cmd_compare(1, "dhcp")) {
 				if (dhcpd_conn)
