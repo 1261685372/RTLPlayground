@@ -112,3 +112,4 @@ Build-verified board profiles awaiting hardware testing
 - [iKuai IK-S3009MT](devices/IK-S3009MT.md)
 - [GRJ-4GT-2SX](adapted_targets.md)
 - [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
+- [XikeStor SKS3210-4E2X](devices/PCB-SWTG024AS-V2.0-17452.md#xikestor-sks3210-4e2x)

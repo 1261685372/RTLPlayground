@@ -13,6 +13,18 @@ Also the RJ45 connectors can be all plastic/non-shielded or with metal shielding
 | Xikestore |SKS3200M-4GPY2XF | Yes | PCB-SWTG024AS-V2.0-17452 | CM-23-08-2043 023-16721 | 2048 KiB | 8372 |
 | Sodola | SL-SWTG124AS-D | Yes | PCB-SWTG024AS-V2.0-17452 | ??? | 2048 KiB | 8372 |
 
+### XikeStor SKS3210-4E2X
+
+The [official SKS3210-4E2X download page](https://seekswan.com/user/pages/download-center.html?type_id=187)
+lists a manual whose cover identifies the switch as SKS3200M-4GPY2XF. The
+experimental SKS3210-4E2X target therefore uses this managed PCB profile.
+The PCB revision, reset button, LEDs and SFP+ links on the SKS3210-4E2X
+still need hardware verification.
+
+```sh
+make MACHINE=XIKESTOR_SKS3210_4E2X
+```
+
 ## PCB
 
 <img src="photos/PCB-SWTG024AS-V2.0-17452/SWTG024AS-v2.0-top-uman.jpg" width="300" />
