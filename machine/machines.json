@@ -250,7 +250,7 @@
   {
     "machine": "MIMC_D4S2TX",
     "friendly_name": "MIMC D4S2TX(P)",
-    "pcb": "PCB_K0402W_U13_V2_0"
+    "pcb": "PCB_K0402W_V3_0"
   },
   {
     "machine": "MOKERLINK_2G040210GSM",
