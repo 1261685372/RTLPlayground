@@ -3455,8 +3455,11 @@ var dashRequest;
 function dashRefresh() {
     if (dashRequest) return dashRequest;
     dashRequest = Promise.allSettled([
-        pollStatus(), pollInfo(), dashPollTopology(), dashLoadVlans()
+        pollInfo(), pollStatus()
     ]).then(function() {
+        if (curTab === "dash")
+            return Promise.allSettled([dashPollTopology(), dashLoadVlans()]);
+    }).then(function() {
         if (curTab === "dash") dashStatus();
     }).finally(function() { dashRequest = null; });
     return dashRequest;
@@ -3466,6 +3469,7 @@ var dashPoller = new Poller(dashRefresh, 5000, true);
 tabHooks.dash = {
     enter: function() {
         dashStatus();
+        dashRefresh();
         dashPoller.start();
     },
     leave: function() {
@@ -6758,11 +6762,11 @@ window.addEventListener("hashchange", function() {
             return tb.id === id
         })) id = "dash";
     if (id !== "dash") pollInfo().catch(function() {});
+    showTab(id);
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
         if (x && x.split(/\r?\n/).some(function(l) {
                 return isConfCmd(l.trim())
             })) setDirty(true);
     }).catch(function() {});
-    showTab(id);
 })();
