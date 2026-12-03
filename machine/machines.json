@@ -313,6 +313,11 @@
     "pcb": "S25G2206FP_V1_1"
   },
   {
+    "machine": "SIRIVISION_SR_S25G1006_N",
+    "friendly_name": "Sirivision SR-S25G1006-N",
+    "pcb": "S25G2006P_N_V1_1"
+  },
+  {
     "machine": "SIRIVISION_SR_S25G2206F",
     "friendly_name": "Sirivision SR-S25G2206F",
     "pcb": "SR_S25G2206F_N_V1_2"

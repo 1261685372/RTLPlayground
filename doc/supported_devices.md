@@ -111,3 +111,4 @@ Build-verified board profiles awaiting hardware testing
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
 - [iKuai IK-S3009MT](devices/IK-S3009MT.md)
 - [GRJ-4GT-2SX](adapted_targets.md)
+- [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
