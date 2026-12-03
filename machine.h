@@ -196,6 +196,8 @@ struct machine {
 	uint8_t mdi_cfg;
 	// Reapply SDS1 calibration when configuring the SFP module.
 	uint8_t sfp_sds1_recalibrate;
+	// Apply the 8B/10B RX PN swap on SDS0 for boards using SDS0 as SFP.
+	uint8_t sds0_8b10b_pn_swap;
 	struct gpio_exp gpio_exp;
 };
 

@@ -17,7 +17,8 @@ __code const struct machine machine = {
 	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
 	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS( GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1 ),
 	.reset_pin = GPIO30_ACL_BIT3_EN,
-    .high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_28_SYS | LED_29 },
+	.sds0_8b10b_pn_swap = 1,
+    .high_leds = { .mux = LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
     .port_led_set = {0, 0, 0, 1, 0, 0, 0, 0, 1},
 	.led_sets = { 
 		{/* RJ45: Amber */

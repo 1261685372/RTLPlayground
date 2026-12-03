@@ -61,6 +61,13 @@ void static sds_init(void)
 		pval = SFR_DATA_U16;
 		sds_write_v(1, 0, 0, pval | 0x200);
 
+		// Serdes 0 RX PN swap for 8B/10B on boards that need it
+		if (machine.sds0_8b10b_pn_swap) {
+			sds_read(0, 0, 0);
+			pval = SFR_DATA_U16;
+			sds_write_v(0, 0, 0, pval | 0x200);
+		}
+
 		// Serdes 0 RX PN swap for 64B/66B
 		sds_read(0, 6, 2);
 		pval = SFR_DATA_U16;
