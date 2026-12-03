@@ -228,6 +228,11 @@
     "pcb": "2G5F_20G_V1_01"
   },
   {
+    "machine": "LIANGUO_LG_SG4T2",
+    "friendly_name": "Lianguo LG-SG4T2",
+    "pcb": "PCB_SWTG024AS_A_V2_0_1_19650"
+  },
+  {
     "machine": "LIANGUO_ZX_SWTGW215AS",
     "friendly_name": "Lianguo ZX-SWTGW215AS",
     "pcb": "PCB_SWTG115AS_V2_0_16030"
@@ -241,6 +246,11 @@
     "machine": "MERCURY_SE106_PRO_V1_0",
     "friendly_name": "Mercury SE106 Pro V1.0",
     "pcb": "2088501190"
+  },
+  {
+    "machine": "MIMC_D4S2TX",
+    "friendly_name": "MIMC D4S2TX(P)",
+    "pcb": "PCB_K0402W_U13_V2_0"
   },
   {
     "machine": "MOKERLINK_2G040210GSM",
