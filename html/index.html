@@ -488,15 +488,6 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           </div>
         </div>
         <div class="card"><h2 data-i18n="sy_services">Services</h2>
-          <fieldset id="sy-dhcp-snoop" disabled style="border:0;padding:0;margin:0 0 10px;min-width:0">
-            <label class="row" style="justify-content:space-between"><span data-i18n="sy_dhcp_snoop">DHCP snooping</span>
-              <span class="switch"><input type="checkbox" id="sy-dhcp-snoop-on"><i></i></span></label>
-            <div class="row" id="sy-dhcp-trust" role="group" aria-labelledby="sy-dhcp-trust-label" style="display:flex;gap:8px;flex-wrap:wrap">
-              <span class="small mut" id="sy-dhcp-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
-              <span id="sy-dhcp-trust-ports" style="display:flex;gap:8px;flex-wrap:wrap"></span>
-            </div>
-            <button class="ctl pri" id="sy-dhcp-snoop-apply" data-i18n="c_apply" disabled>Apply</button>
-          </fieldset>
           <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
             <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
           <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
@@ -601,6 +592,20 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </fieldset>
         <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
         <p class="small mut" data-i18n="dhcpd_note">Uses the static /24 address and management VLAN. Leases last one hour.</p>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-dhcp-snooping">
+      <div class="card"><h2 data-i18n="nav_dhcp-snooping">DHCP Snooping</h2>
+        <fieldset id="dhcp-snoop" disabled style="border:0;padding:0;min-width:0">
+          <label class="row"><span data-i18n="c_enabled">Enabled</span>
+            <span class="switch"><input type="checkbox" id="dhcp-snoop-on"><i></i></span></label>
+          <div class="row" id="dhcp-snoop-trust" role="group" aria-labelledby="dhcp-snoop-trust-label" style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="small mut" id="dhcp-snoop-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
+            <span id="dhcp-snoop-trust-ports" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+          </div>
+          <button class="ctl pri" id="dhcp-snoop-apply" data-i18n="c_apply" disabled>Apply</button>
+        </fieldset>
       </div>
     </section>
 

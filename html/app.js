@@ -349,7 +349,7 @@ var LANG = {
         mld_note: "MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.",
         nav_igmp: "IGMP Snooping",
         nav_mld: "MLD Snooping",
-        sy_dhcp_snoop: "DHCP snooping",
+        "nav_dhcp-snooping": "DHCP Snooping",
         sy_dhcp_trust: "Trusted ports",
         sy_dhcp_trust_required: "Select the port connected to the DHCP server.",
         sy_sysip: "server IP",
@@ -1133,7 +1133,7 @@ var LANG = {
         mld_note: "MLDv1 使用硬件侦听。MLDv2 报告和未知 IPv6 组播流量按 VLAN 泛洪。",
         nav_igmp: "IGMP 侦听",
         nav_mld: "MLD 侦听",
-        sy_dhcp_snoop: "DHCP 侦听",
+        "nav_dhcp-snooping": "DHCP 侦听",
         sy_dhcp_trust: "可信端口",
         sy_dhcp_trust_required: "请选择连接 DHCP 服务器的端口。",
         sy_sysip: "服务器 IP",
@@ -2881,6 +2881,11 @@ var TABS = [{
     {
         id: "dhcp-server",
         icon: "M4 5h16v14H4zM8 10h8m-8 4h8",
+        group: "dhcp"
+    },
+    {
+        id: "dhcp-snooping",
+        icon: "M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6zM9 12l2 2 4-4",
         group: "dhcp"
     },
     {
@@ -5337,7 +5342,6 @@ function sysLoad() {
         if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
         if (sl[1]) $("sy-sysport").value = sl[1];
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
-        needPorts(dhcpSnoopRender);
     }).catch(function() {});
     cfgReload();
     dnsLoad();
@@ -5387,26 +5391,36 @@ $("dhcpd-apply").addEventListener("click", function() {
     });
 });
 
+tabHooks["dhcp-snooping"] = {
+    enter: function() {
+        pollInfo().then(function() {
+            return S.n ? undefined : pollStatus();
+        }).then(dhcpSnoopRender).catch(function(error) {
+            toast(error.message, "err");
+        });
+    }
+};
+
 function dhcpSnoopRender() {
     if (typeof S.info.dhcp_snoop !== "boolean") return;
-    var container = $("sy-dhcp-trust-ports");
+    var container = $("dhcp-snoop-trust-ports");
     container.textContent = "";
     S.ports.forEach(function(port) {
         var checkbox = h("input", { type: "checkbox", value: port.port });
         checkbox.checked = S.info.dhcp_trusted_ports.includes(port.port);
         container.appendChild(h("label", null, [checkbox, document.createTextNode(String(port.port))]));
     });
-    $("sy-dhcp-snoop-on").checked = S.info.dhcp_snoop;
-    $("sy-dhcp-snoop-apply").disabled = true;
-    $("sy-dhcp-snoop").disabled = false;
+    $("dhcp-snoop-on").checked = S.info.dhcp_snoop;
+    $("dhcp-snoop-apply").disabled = true;
+    $("dhcp-snoop").disabled = false;
 }
 
-$("sy-dhcp-snoop").addEventListener("change", function() {
-    $("sy-dhcp-snoop-apply").disabled = false;
+$("dhcp-snoop").addEventListener("change", function() {
+    $("dhcp-snoop-apply").disabled = false;
 });
-$("sy-dhcp-snoop-apply").addEventListener("click", function() {
-    var enabled = $("sy-dhcp-snoop-on").checked;
-    var ports = Array.from($("sy-dhcp-trust-ports").querySelectorAll("input:checked"), function(input) {
+$("dhcp-snoop-apply").addEventListener("click", function() {
+    var enabled = $("dhcp-snoop-on").checked;
+    var ports = Array.from($("dhcp-snoop-trust-ports").querySelectorAll("input:checked"), function(input) {
         return Number(input.value);
     }).sort(function(a, b) { return a - b; });
     if (enabled && !ports.length) {
@@ -5424,7 +5438,7 @@ $("sy-dhcp-snoop-apply").addEventListener("click", function() {
         return;
     }
     var apply = this;
-    var controls = $("sy-dhcp-snoop");
+    var controls = $("dhcp-snoop");
     controls.disabled = true;
     postCmds(commands).catch(function(error) {
         toast(error.message, "err");

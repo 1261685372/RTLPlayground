@@ -5,6 +5,8 @@ handing out addresses. Ports are either trusted or untrusted; replies from a
 DHCP server (UDP from source port 67) that arrive on an untrusted port are
 dropped by the switch hardware, so the 8051 is not involved.
 
+Open **DHCP Services → DHCP Snooping** to enable snooping and select trusted ports.
+
 ```
 dhcp snooping trust <port>...
 dhcp snooping trust none
