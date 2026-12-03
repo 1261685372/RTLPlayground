@@ -3046,10 +3046,9 @@ var IDLE_STOP_MS = 600000,
     });
 });
 
-function Poller(fn, ms, keepActive) {
+function Poller(fn, ms) {
     this.fn = fn;
     this.ms = ms;
-    this.keepActive = keepActive;
     this.on = false;
     this.t = null
 }
@@ -3066,13 +3065,11 @@ Poller.prototype.stop = function() {
 Poller.prototype.tick = function(gen) {
     var self = this;
     if (!self.on || gen !== self.gen) return;
-    var start = Date.now();
-    var quiet = document.hidden || (!self.keepActive && start - lastInput > IDLE_STOP_MS);
+    var quiet = document.hidden || Date.now() - lastInput > IDLE_STOP_MS;
     var run = quiet ? Promise.resolve() : Promise.resolve().then(self.fn).catch(function() {});
     run.then(function() {
         if (self.on && gen === self.gen) {
-            var delay = self.keepActive ? self.ms - (Date.now() - start) % self.ms : self.ms;
-            self.t = setTimeout(function() { self.tick(gen); }, delay);
+            self.t = setTimeout(function() { self.tick(gen); }, self.ms);
         }
     });
 };
@@ -3130,9 +3127,10 @@ function pollStatus() {
     }).finally(function() { statusRequest = null; });
     return statusRequest;
 }
+var STATUS_POLL_MS = 2500;
 var statusPoller = new Poller(function() {
     if (curTab !== "dash") return pollStatus();
-}, 2500);
+}, STATUS_POLL_MS);
 statusPoller.start();
 
 function needPorts(fn) {
@@ -3465,7 +3463,7 @@ function dashRefresh() {
     return dashRequest;
 }
 
-var dashPoller = new Poller(dashRefresh, 5000, true);
+var dashPoller = new Poller(dashRefresh, STATUS_POLL_MS);
 tabHooks.dash = {
     enter: function() {
         dashStatus();
