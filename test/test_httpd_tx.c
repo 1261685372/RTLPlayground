@@ -212,6 +212,7 @@ void send_isolation(void) { }
 void send_eee(void) { }
 void send_l2(uint16_t idx) { (void)idx; }
 void send_ping(void) __reentrant { }
+void send_cabletest(void) { }
 void send_dhcp_bindings(void) { }
 void l2_delete(uint16_t idx) { (void)idx; }
 void send_mirror(void) { }

@@ -13,6 +13,7 @@
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "rtl837x_dhcp_snoop.h"
+#include "rtl837x_cabletest.h"
 #include "machine.h"
 #include "page_impl.h"
 #include <test/support.h>
@@ -322,6 +323,31 @@ static void t_status_counters(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_cabletest(void)
+{
+	printf("[test] /cabletest.json reports progress and results\n");
+	out_reset();
+	ct_port = 4;
+	ct_state = 1;
+	send_cabletest();
+	CHECK(has("\"state\":\"running\"") && has("\"pairs\":[]"), "pending test has no results");
+	out_reset();
+	ct_state = 0;
+	ct_have = ct_valid = 1;
+	ct_result[0] = CABLE_RESULT_OK;
+	ct_result[1] = CABLE_RESULT_OPEN;
+	ct_len[1] = 123;
+	send_cabletest();
+	CHECK(has("\"state\":\"done\"") &&
+	      has("{\"status\":1,\"distance_dm\":null}") &&
+	      has("{\"status\":2,\"distance_dm\":123}") &&
+	      count("\"distance_dm\"") == 4 && balanced(), "four pairs report distance only for faults");
+	out_reset();
+	ct_valid = 0;
+	send_cabletest();
+	CHECK(has("\"state\":\"timeout\"") && has("\"pairs\":[]"), "timeout has no results");
+}
+
 int main(void)
 {
 	printf("== httpd/page_impl.c JSON tests ==\n");
@@ -335,6 +361,7 @@ int main(void)
 	t_status_counters();
 	t_status_macs();
 	t_config();
+	t_cabletest();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
 }

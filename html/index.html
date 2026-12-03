@@ -643,6 +643,21 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <button class="ctl" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
       </div>
     </section>
+    <section class="tab" id="tab-cabletest">
+      <div class="card">
+        <label class="row"><span class="lb" data-i18n="c_port">Port</span>
+          <select class="in" id="cable-port" disabled></select></label>
+        <button class="ctl pri" id="cable-start" data-i18n="cable_start" disabled>Run test</button>
+        <p class="small mut" id="cable-status" role="status"></p>
+      </div>
+      <div class="card" id="cable-results" hidden>
+        <table class="t"><thead><tr>
+          <th scope="col" data-i18n="cable_pair">Pair</th>
+          <th scope="col" data-i18n="ping_status">Status</th>
+          <th scope="col" data-i18n="cable_distance">Estimated fault distance</th>
+        </tr></thead><tbody id="cable-pairs"></tbody></table>
+      </div>
+    </section>
     <section class="tab" id="tab-ping">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
         <form id="ping-form">

@@ -21,6 +21,7 @@
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
+#include "rtl837x_cabletest.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -403,6 +404,48 @@ void send_ping(void) __reentrant
 	itoa16_html(ping_result.received ?
 		(ping_result.total_ms + ping_result.received / 2) / ping_result.received : 0);
 	char_to_html('}');
+}
+
+void send_cabletest(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	str_code_to_html("{\"state\":\"");
+	if (ct_state)
+		str_code_to_html("running");
+	else if (!ct_have)
+		str_code_to_html("idle");
+	else if (ct_valid)
+		str_code_to_html("done");
+	else
+		str_code_to_html("timeout");
+	str_code_to_html("\",\"port\":");
+	itoa_html(ct_state || ct_have ? machine.log_to_phys_port[ct_port] : 0);
+	str_code_to_html(",\"supported\":[");
+	__bit first = true;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (!cabletest_supported(port))
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		itoa_html(machine.log_to_phys_port[port]);
+	}
+	str_code_to_html("],\"pairs\":[");
+	if (!ct_state && ct_have && ct_valid) {
+		for (uint8_t pair = 0; pair < 4; pair++) {
+			if (pair)
+				char_to_html(',');
+			str_code_to_html("{\"status\":");
+			itoa_html(ct_result[pair]);
+			str_code_to_html(",\"distance_dm\":");
+			if (ct_result[pair] >= CABLE_RESULT_OPEN && ct_result[pair] <= CABLE_RESULT_MISMATCH)
+				itoa16_html(ct_len[pair]);
+			else
+				str_code_to_html("null");
+			char_to_html('}');
+		}
+	}
+	str_code_to_html("]}");
 }
 
 void send_dhcp_bindings(void)

@@ -1033,6 +1033,8 @@ newdata:
 				send_storm();
 			} else if (!strcmp(q, "/ping.json")) {
 				send_ping();
+			} else if (!strcmp(q, "/cabletest.json")) {
+				send_cabletest();
 			} else if (!strcmp(q, "/dhcp_bindings.json")) {
 				send_dhcp_bindings();
 			} else if (is_word(q, "/l2.json")) {

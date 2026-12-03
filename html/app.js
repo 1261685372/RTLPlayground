@@ -31,6 +31,23 @@ var LANG = {
         dhcpd_note: "The pool supports up to eight addresses in a /24. Blank gateway and DNS 1 inherit the system settings.",
         dhcpd_client_note: "Switch management addressing to Static to enable the DHCP server.",
         dhcpd_pool_error: "Enter 1–8 consecutive addresses in the server /24 and valid network settings.",
+        nav_cabletest: "Cable diagnostics",
+        cable_start: "Run test",
+        cable_pair: "Pair",
+        cable_distance: "Estimated fault distance",
+        cable_confirm: "The selected port will briefly lose its link.",
+        cable_idle: "Ready",
+        cable_running: "Testing port {port}…",
+        cable_done: "Port {port} test complete",
+        cable_timeout: "Port {port} test timed out",
+        cable_read_error: "Could not read cable test status",
+        cable_no_ports: "No compatible copper ports",
+        cable_unknown: "Unknown",
+        cable_ok: "Normal",
+        cable_open: "Open",
+        cable_short: "Short",
+        cable_cross: "Cross-pair short",
+        cable_mismatch: "Impedance mismatch",
         nav_ping: "Ping",
         ping_settings: "Settings",
         ping_type: "Address type",
@@ -824,6 +841,23 @@ var LANG = {
         dhcpd_note: "每个 /24 地址池最多 8 个地址。网关和 DNS 1 留空时继承系统配置。",
         dhcpd_client_note: "请将管理接口设为静态地址，再启用 DHCP 服务器。",
         dhcpd_pool_error: "请填写与服务器同一 /24 网段的 1–8 个地址及有效的网络参数。",
+        nav_cabletest: "铜缆诊断",
+        cable_start: "开始测试",
+        cable_pair: "线对",
+        cable_distance: "故障距离估算",
+        cable_confirm: "测试会短暂断开所选端口的链路。",
+        cable_idle: "就绪",
+        cable_running: "正在测试端口 {port}…",
+        cable_done: "端口 {port} 测试完成",
+        cable_timeout: "端口 {port} 测试超时",
+        cable_read_error: "无法读取铜缆测试状态",
+        cable_no_ports: "没有支持测试的铜口",
+        cable_unknown: "未知",
+        cable_ok: "正常",
+        cable_open: "开路",
+        cable_short: "短路",
+        cable_cross: "线对间短路",
+        cable_mismatch: "阻抗异常",
         nav_ping: "Ping",
         ping_settings: "设置",
         ping_type: "地址类型",
@@ -2912,6 +2946,11 @@ var TABS = [{
     {
         id: "ping",
         icon: "M3 12h4l3-7 4 14 3-7h4",
+        group: "tools"
+    },
+    {
+        id: "cabletest",
+        icon: "M4 4h8v6H4zM6 10v4a6 6 0 0012 0v-4m-3-3h6v3h-6z",
         group: "tools"
     },
     {
@@ -6567,6 +6606,70 @@ tabHooks.ping = {
     leave: function() {
         clearTimeout(pingTimer);
         ++pingGeneration;
+    }
+};
+
+var cableTimer, cableGeneration = 0, cableRequest = false;
+var cableLabels = ["cable_unknown", "cable_ok", "cable_open", "cable_short", "cable_cross", "cable_mismatch"];
+
+function cableRefresh() {
+    clearTimeout(cableTimer);
+    var generation = ++cableGeneration;
+    getJSON("/cabletest.json").then(function(result) {
+        if (generation !== cableGeneration) return;
+        var select = $("cable-port"), selected = Number(select.value);
+        var running = result.state === "running";
+        select.replaceChildren();
+        result.supported.slice().sort(function(a, b) { return a - b; }).forEach(function(port) {
+            select.appendChild(h("option", {value: port, text: String(port)}));
+        });
+        if (result.supported.includes(selected)) select.value = selected;
+        else if (result.supported.includes(result.port)) select.value = result.port;
+        select.disabled = $("cable-start").disabled = running || cableRequest || !result.supported.length;
+        $("cable-status").textContent = t(result.supported.length ? "cable_" + result.state : "cable_no_ports",
+            {port: result.port});
+        $("cable-results").hidden = result.state !== "done";
+        $("cable-pairs").replaceChildren();
+        result.pairs.forEach(function(pair, i) {
+            $("cable-pairs").appendChild(h("tr", null, [
+                h("th", {scope: "row", text: String.fromCharCode(65 + i)}),
+                h("td", {text: t(cableLabels[pair.status] || "cable_unknown")}),
+                h("td", {text: pair.distance_dm === null ? "—" : (pair.distance_dm / 10).toFixed(1) + " m"})
+            ]));
+        });
+        if (running) cableTimer = setTimeout(cableRefresh, 750);
+    }).catch(function() {
+        if (generation !== cableGeneration) return;
+        $("cable-status").textContent = t("cable_read_error");
+        $("cable-port").disabled = $("cable-start").disabled = true;
+        $("cable-results").hidden = true;
+        cableTimer = setTimeout(cableRefresh, 2000);
+    });
+}
+
+$("cable-start").addEventListener("click", function() {
+    var port = Number($("cable-port").value);
+    if (!Number.isInteger(port) || port < 1 || cableRequest) return;
+    confirmModal(t("nav_cabletest"), t("cable_confirm"), function() {
+        cableRequest = true;
+        clearTimeout(cableTimer);
+        ++cableGeneration;
+        $("cable-port").disabled = $("cable-start").disabled = true;
+        $("cable-results").hidden = true;
+        $("cable-status").textContent = t("cable_running", {port: port});
+        postCmd("port " + port + " cabletest", true).catch(function(error) {
+            toast(error.message, "err");
+        }).then(function() {
+            cableRequest = false;
+            if (curTab === "cabletest") cableRefresh();
+        });
+    });
+});
+tabHooks.cabletest = {
+    enter: cableRefresh,
+    leave: function() {
+        clearTimeout(cableTimer);
+        ++cableGeneration;
     }
 };
 

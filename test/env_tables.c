@@ -71,6 +71,9 @@ struct machine_runtime machine_detected = { .isRTL8373 = RTLP_TEST_IS8373 };
 
 /* ---- firmware state the modules read or write ---- */
 struct ping_result ping_result;
+uint8_t ct_state, ct_port, ct_have, ct_valid, ct_result[4];
+uint16_t ct_len[4];
+bool cabletest_supported(uint8_t port) { return port >= 4 && port <= 7; }
 uint8_t  outbuf[TCP_OUTBUF_SIZE];
 uint16_t slen;
 uint16_t management_vlan = 1;

@@ -7,6 +7,7 @@
 #include "phy.h"
 #include "machine.h"
 #include "timer.h"
+#include "cmd_parser.h"
 
 #pragma codeseg BANK3
 #pragma constseg BANK3
@@ -140,15 +141,30 @@ static void cabletest_print(void)
 	}
 }
 
+bool cabletest_supported(uint8_t port) __banked
+{
+	if ((uint8_t)(port - MACHINE_MIN_PORT) > MACHINE_MAX_PORT - MACHINE_MIN_PORT ||
+	    machine.log_to_phys_port[port] == NOP)
+		return false;
+	if (port >= 4 && port <= 7)
+		return true;
+	if (!machine_detected.isRTL8373)
+		return false;
+	enum sds_type usage = port_to_sds_usage(port);
+	return usage == SDS_NOT_A_SDS_PORT || usage == SDS_EPHY;
+}
+
 void cabletest_run(void) __banked
 {
 	if (ct_state) {
+		err_status = ERR_INVALID_ARGUMENT;
 		print_string("Cable test running on port ");
 		print_phys_port(ct_port);
 		write_char('\n');
 		return;
 	}
-	if (!machine_detected.isRTL8373 && (phy_settings.port < 4 || phy_settings.port > 7)) {
+	if (!cabletest_supported(phy_settings.port)) {
+		err_status = ERR_INVALID_ARGUMENT;
 		print_string("No cable test on this PHY\n");
 		return;
 	}
@@ -156,6 +172,7 @@ void cabletest_run(void) __banked
 	// A test started on a port that is off never ends and blocks the PHY until reset.
 	phy_read(phy_settings.port, PHY_MMD31, PHY_POWER);
 	if (SFR_DATA_U16 & PHY_POWER_OFF) {
+		err_status = ERR_INVALID_ARGUMENT;
 		print_string("Port is off\n");
 		return;
 	}
