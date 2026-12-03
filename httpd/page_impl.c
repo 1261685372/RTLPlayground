@@ -269,7 +269,10 @@ void send_basic_info(void)
 	}
 	str_code_to_html("\",\"dhcp_server\":");
 	bool_to_json(dhcpd_conn != 0);
-	str_code_to_html(",\"dhcp_pool_first\":");
+	str_code_to_html(",\"dhcp_settings\":\"");
+	for (uint8_t i = 0; i < DHCPD_CONFIG_HEADER + dhcpd_option43_len; i++)
+		byte_to_html(((__xdata uint8_t *)&dhcpd_config)[i]);
+	str_code_to_html("\",\"dhcp_pool_first\":");
 	itoa_html(dhcpd_pool_first);
 	str_code_to_html(",\"dhcp_pool_count\":");
 	itoa_html(dhcpd_pool_count);

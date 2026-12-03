@@ -583,15 +583,29 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
           <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
             <span class="switch"><input type="checkbox" id="dhcpd-on"><i></i></span></label>
-          <label class="row"><span class="lb" data-i18n="dhcpd_first">First host octet</span>
-            <input class="in" id="dhcpd-first" type="number" min="1" max="254"></label>
-          <label class="row"><span class="lb" data-i18n="dhcpd_count">Address count</span>
-            <input class="in" id="dhcpd-count" type="number" min="1" max="8"></label>
-          <p class="small mut" id="dhcpd-pool"></p>
+          <label class="row"><span class="lb" data-i18n="dhcpd_vlan">VLAN</span>
+            <select class="in" id="dhcpd-vlan"></select></label>
+          <label class="row" id="dhcpd-address-row" style="display:none"><span class="lb" data-i18n="dhcpd_address">Server IP</span>
+            <input class="in" id="dhcpd-address" size="15" placeholder="0.0.0.0"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_first">Start address</span>
+            <input class="in" id="dhcpd-first" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_last">End address</span>
+            <input class="in" id="dhcpd-last" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span>
+            <input class="in" id="dhcpd-gateway" size="15"></label>
+          <label class="row"><span class="lb">DNS 1</span><input class="in" id="dhcpd-dns1" size="15"></label>
+          <label class="row"><span class="lb">DNS 2</span><input class="in" id="dhcpd-dns2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_lease">Lease (seconds)</span>
+            <input class="in" id="dhcpd-lease" type="number" min="1" max="65535"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_option_mode">Option 43 mode</span>
+            <select class="in" id="dhcpd-option-mode"><option value="0" data-i18n="dhcpd_none">None</option>
+              <option value="1">HEX</option><option value="2">ASCII</option></select></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_option_value">Option 43 value</span>
+            <input class="in" id="dhcpd-option-value" maxlength="64" size="34" disabled></label>
           <button class="ctl pri" id="dhcpd-apply" data-i18n="c_apply">Apply</button>
         </fieldset>
         <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
-        <p class="small mut" data-i18n="dhcpd_note">Uses the static /24 address and management VLAN. Leases last one hour.</p>
+        <p class="small mut" data-i18n="dhcpd_note">The pool supports up to eight addresses in a /24. Blank gateway and DNS 1 inherit the system settings.</p>
       </div>
     </section>
 

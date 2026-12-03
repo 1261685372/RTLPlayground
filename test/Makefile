@@ -110,7 +110,7 @@ $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUIL
 # this test carries the environment below them itself.
 $(BUILDDIR)/test_httpd_tx: CFLAGS += -ffunction-sections -fdata-sections
 $(BUILDDIR)/test_httpd_tx: LDFLAGS += -Wl,--gc-sections
-$(BUILDDIR)/test_httpd_tx: test_httpd_tx.c $(SRCROOT)/httpd/httpd.c $(SRCROOT)/uip/uip.c $(SRCROOT)/timer.c $(SRCROOT)/dhcp.c | $(BUILDDIR)
+$(BUILDDIR)/test_httpd_tx: test_httpd_tx.c $(SRCROOT)/httpd/httpd.c $(SRCROOT)/uip/uip.c $(SRCROOT)/timer.c $(SRCROOT)/dhcp.c $(SRCROOT)/uip/uip_arp.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 # the login sessions httpd.c calls into
 $(BUILDDIR)/test_httpd_tx: $(SRCROOT)/httpd/sessions.c

@@ -825,13 +825,16 @@ static void parse_dhcpd(void)
 		dhcpd_show();
 	} else if (cmd_words_len == 2 && cmd_compare(1, "on")) {
 		if (!dhcpd_start())
-			cmd_error("DHCP server needs a static /24 management IP, a management VLAN, a valid pool and a free UDP slot\n");
+			cmd_error("DHCP server needs a static /24, a VLAN and a valid address pool\n");
 	} else if (cmd_words_len == 2 && cmd_compare(1, "off")) {
 		dhcpd_stop();
 	} else if (cmd_words_len == 4 && cmd_compare(1, "pool") && cmd_word_number(2, 254)) {
 		first = atoi_results_short;
 		if (!cmd_word_number(3, DHCPD_POOL_MAX) || !dhcpd_set_pool(first, atoi_results_short))
-			cmd_error("Disable the DHCP server before changing to a valid, non-overlapping pool\n");
+			cmd_error("Invalid DHCP pool or server is running\n");
+	} else if (cmd_words_len == 3 && cmd_compare(1, "settings")) {
+		if (!dhcpd_configure(cmd_buffer + cmd_words_b[2]))
+			cmd_error("Invalid DHCP settings or server is running\n");
 	} else {
 		cmd_error("Usage: dhcpd [on|off|pool <first host octet> <count>]\n");
 	}

@@ -151,6 +151,8 @@ void execute_config(void) { }
 static unsigned exec_calls;
 void execute_commands(uint8_t *p) { (void)p; exec_calls++; }
 void clear_command_history(void) { }
+struct uip_eth_addr uip_ethaddr;
+static uint16_t dhcp_tx_vlan;
 static unsigned udp_calls;
 static uint16_t udp_datalen;
 uint16_t management_vlan, rx_packet_vlan;
@@ -165,6 +167,11 @@ void udp_callbacks(void)
 	udp_datalen = uip_datalen();
 }
 void tcpip_output(void) { }
+void tcpip_output_vlan(uint8_t *buffer, uint16_t len, uint16_t vlan)
+{
+	(void)buffer; (void)len;
+	dhcp_tx_vlan = vlan;
+}
 volatile uint8_t SFR_DATA_24, SFR_DATA_16, SFR_DATA_8, SFR_DATA_0;
 void get_random_32(void) { }
 static uint32_t fake_now;
@@ -1045,6 +1052,53 @@ static void scenario_dhcp_server(void)
 	CHECK(!uip_len, "disabled DHCP server no longer replies");
 }
 
+static void scenario_dhcp_settings(void)
+{
+	static const uint8_t configured[] =
+		"0008" "1c20" "c0a80a01" "c0a80afe" "01010101" "08080808" "7802" "01"
+		"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+	uint8_t *packet;
+
+	CHECK(dhcpd_configure(configured) && dhcpd_start(), "custom DHCP settings start on VLAN 8");
+	rx_packet_vlan = management_vlan;
+	packet = put_dhcp(1, 1, 0, 0);
+	uip_buf[UIP_LLH_LEN - 2] = 8;
+	CHECK(!dhcpd_input() && !dhcp_tx_vlan, "DHCP declines ingress on other VLANs");
+
+	rx_packet_vlan = 8;
+	packet = put_dhcp(1, 1, 0, 0);
+	uip_buf[UIP_LLH_LEN - 2] = 8;
+	CHECK(dhcpd_input() && dhcp_tx_vlan == 8, "DHCP response uses the selected VLAN");
+	CHECK(!memcmp(packet + 16, (uint8_t[]){192,168,10,120}, 4) &&
+	      !memcmp(packet + 245, (uint8_t[]){192,168,10,1}, 4), "OFFER uses the service IPv4 subnet");
+	CHECK(!memcmp(packet + 255, (uint8_t[]){3,4,192,168,10,254,6,8,1,1,1,1,8,8,8,8}, 16),
+	      "OFFER carries the configured gateway and both DNS servers");
+	CHECK(packet[271] == 43 && packet[272] == 32 && packet[273] == 0 && packet[304] == 31 &&
+	      !memcmp(packet + 305, (uint8_t[]){51,4,0,0,28,32,255}, 7),
+	      "OFFER carries maximum Option 43 and the configured 7200-second lease");
+	CHECK(uip_hostaddr[0] == hton16(0x0a00) && uip_hostaddr[1] == hton16(1),
+	      "selecting the service IP preserves the management address");
+
+	memset(uip_buf, 0, 64);
+	uip_buf[UIP_LLH_LEN - 2] = 8;
+	uip_buf[UIP_LLH_LEN - 1] = 6;
+	memcpy(uip_buf + UIP_LLH_LEN, (uint8_t[]){
+		0,1,8,0,6,4,0,1,2,0,0,0,0,1,192,168,10,120,
+		0,0,0,0,0,0,192,168,10,1
+	}, 28);
+	uip_len = UIP_LLH_LEN + 28;
+	dhcp_tx_vlan = 0;
+	CHECK(dhcpd_input() && dhcp_tx_vlan == 8 &&
+	      uip_buf[RTL_FRAME_DESC_SIZE + 14 + 7] == 2,
+	      "alternate VLAN answers ARP for the DHCP service IP");
+	dhcpd_stop();
+
+	CHECK(!dhcpd_configure("0008"), "DHCP rejects truncated configuration");
+	CHECK(dhcpd_configure((uint8_t *)"0000003c000000000000000000000000000000006401024142") &&
+	      dhcpd_option43_len == 2 && dhcpd_config.option43[1] == 'B',
+	      "DHCP accepts printable ASCII Option 43");
+}
+
 static void scenario_fragmented_post_header(void)
 {
 	static const char first[] =
@@ -1904,6 +1958,7 @@ int main(int argc, char **argv)
 	scenario_login_without_cookie_replaces_least_recently_used();
 	scenario_session_cookie_must_match();
 	scenario_dhcp_server();
+	scenario_dhcp_settings();
 
 	printf("\n%s (%d failure%s)\n",
 	       failures ? "BENCH: FAILURES" : "BENCH: ALL PASS",

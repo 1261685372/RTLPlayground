@@ -1,8 +1,12 @@
 # DHCP server
 
-Open **DHCP Services → DHCP Server** to configure the IPv4 address pool and enable the server. The server starts disabled. It serves one management VLAN and requires a static /24 management address. The configured gateway and first DNS server are advertised when set. The address pool must exclude the switch and gateway addresses.
+Open **DHCP Services → DHCP Server** to enable the server and set the address range, gateway, up to two DNS servers, the lease duration, and Option 43. The server starts disabled. Its VLAN selection defaults to the management VLAN and follows that VLAN when the management VLAN changes. Stop the server before changing the service VLAN, server IP or address range.
 
-The default pool is .100 through .107, with one-hour leases. To select a different pool, stop the server and enter the first host octet and number of addresses. For example, this selects .120 through .125 in the management subnet.
+The server requires a static /24 management address. For a different service VLAN, enter a server IP in the client's /24, or leave it blank to reuse the management address. Each service has a single pool of up to eight contiguous addresses. Exclude the service IP and the advertised gateway from the pool. A blank gateway inherits the management gateway if it belongs to the service subnet. A blank DNS 1 inherits the first system DNS server.
+
+The default pool is .100 through .107, with one-hour leases. The lease duration accepts 1 through 65,535 seconds. Option 43 accepts up to 32 bytes as HEX or printable ASCII. For example, HEX `0102ff00` advertises four bytes. Select **None** to omit the option.
+
+The legacy pool command remains available. This example selects .120 through .125 in the configured service subnet.
 
 ```text
 dhcpd off

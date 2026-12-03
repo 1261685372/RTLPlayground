@@ -12,6 +12,7 @@
 #include "dns.h"
 #include "uip.h"
 #include "uip/uip.h"
+#include "uip/uip_arp.h"
 #include "timer.h"
 
 __xdata struct dhcp_state dhcp_state;
@@ -55,7 +56,7 @@ __xdata uip_ipaddr_t server;
 #define DHCP_MESSAGE_DECLINE	4
 #define DHCP_MESSAGE_NAK	6
 #define DHCP_MESSAGE_RELEASE	7
-#define DHCPD_LEASE		3600
+#define DHCP_VENDOR_OPTIONS	43
 #define DHCPD_OFFER_HOLD		30
 #define DHCPD_DECLINE_HOLD	600
 
@@ -67,7 +68,13 @@ struct dhcpd_lease {
 static __xdata struct dhcpd_lease dhcpd_leases[DHCPD_POOL_MAX];
 __xdata struct uip_udp_conn * __xdata dhcpd_conn;
 __xdata uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_MAX;
-static __xdata uint16_t dhcpd_vlan;
+__xdata uint16_t dhcpd_vlan;
+__xdata struct dhcpd_config dhcpd_config = {
+	.lease_hi = 3600 >> 8, .lease_lo = 3600 & 255,
+	.first = 100, .count = DHCPD_POOL_MAX
+};
+__xdata uint8_t dhcpd_option43_len;
+static __xdata uip_ipaddr_t dhcpd_saved_host;
 static __xdata uip_ipaddr_t dhcpd_host;
 extern __xdata uint16_t management_vlan, rx_packet_vlan;
 
@@ -452,18 +459,98 @@ void dhcp_callback(uint16_t lport) __banked
 	uip_len = 0;
 }
 
-/* Lease slots correspond to consecutive host addresses in the management /24. */
-static uint8_t dhcpd_pool_valid(uint8_t first, __xdata uint8_t count)
+static uint8_t dhcpd_has_ip(const __xdata uint8_t *address)
 {
-	uint8_t last = first + count - 1;
-	uint8_t host = uip_hostaddr[1] >> 8;
-	uint8_t router = uip_draddr[1] >> 8;
+	return address[0] | address[1] | address[2] | address[3];
+}
 
-	return count && count <= DHCPD_POOL_MAX && first && last >= first && last < 255
-		&& (host < first || host > last)
-		&& (uip_draddr[0] != uip_hostaddr[0] ||
-		    (uint8_t)uip_draddr[1] != (uint8_t)uip_hostaddr[1] ||
-		    router < first || router > last);
+static const __xdata uint8_t *dhcpd_address(const __xdata struct dhcpd_config *config)
+{
+	if (dhcpd_has_ip(config->address))
+		return config->address;
+	return (const __xdata uint8_t *)uip_hostaddr;
+}
+
+static const __xdata uint8_t *dhcpd_gateway(const __xdata struct dhcpd_config *config)
+{
+	if (dhcpd_has_ip(config->gateway))
+		return config->gateway;
+	return (const __xdata uint8_t *)uip_draddr;
+}
+
+static uint8_t dhcpd_pool_valid(const __xdata struct dhcpd_config *config)
+{
+	static const __xdata uint8_t * __xdata addr, * __xdata router;
+	static __xdata uint8_t last;
+	if (dhcpd_has_ip(config->gateway)) {
+		addr = dhcpd_address(config);
+		if (memcmp(addr, config->gateway, 3) || !config->gateway[3] ||
+		    config->gateway[3] == 255 || config->gateway[3] == addr[3])
+			return 0;
+	}
+	addr = dhcpd_address(config);
+	router = dhcpd_gateway(config);
+	last = config->first + config->count - 1;
+
+	return config->count && config->count <= DHCPD_POOL_MAX &&
+		config->first && last >= config->first && last < 255 &&
+		(addr[3] < config->first || addr[3] > last) &&
+		(memcmp(addr, router, 3) || router[3] < config->first || router[3] > last);
+}
+
+static uint8_t dhcpd_hex(uint8_t ch)
+{
+	if (ch >= '0' && ch <= '9')
+		return ch - '0';
+	ch |= 0x20;
+	return ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : 255;
+}
+
+uint8_t dhcpd_configure(const __xdata uint8_t *encoded) __banked
+{
+	static __xdata struct dhcpd_config candidate;
+	static __xdata uint8_t len;
+	static __xdata uint8_t hi;
+	static __xdata uint8_t lo;
+	static const __xdata uint8_t * __xdata input;
+	static __xdata uint16_t vid;
+	input = encoded;
+	len = 0;
+	while (*input && *input != ' ') {
+		if (len == sizeof(candidate))
+			return 0;
+		hi = dhcpd_hex(*input++);
+		if (!*input)
+			return 0;
+		lo = dhcpd_hex(*input++);
+		if (hi > 15 || lo > 15)
+			return 0;
+		((__xdata uint8_t *)&candidate)[len++] = (hi << 4) | lo;
+	}
+	vid = ((uint16_t)candidate.vlan_hi << 8) | candidate.vlan_lo;
+	if (len < DHCPD_CONFIG_HEADER || vid > 4094 ||
+	    (!candidate.lease_hi && !candidate.lease_lo) ||
+	    candidate.option43_mode > 2 ||
+	    (!!candidate.option43_mode != (len > DHCPD_CONFIG_HEADER)) ||
+	    !dhcpd_pool_valid(&candidate))
+		return 0;
+	if (candidate.option43_mode == 2) {
+		for (uint8_t i = 0; i < len - DHCPD_CONFIG_HEADER; i++)
+			if (candidate.option43[i] < 32 || candidate.option43[i] > 126)
+				return 0;
+	}
+	if (dhcpd_conn &&
+	    (candidate.first != dhcpd_config.first || candidate.count != dhcpd_config.count ||
+	     vid != (((uint16_t)dhcpd_config.vlan_hi << 8) | dhcpd_config.vlan_lo) ||
+	     memcmp(candidate.address, dhcpd_config.address, 4)))
+		return 0;
+	if (candidate.first != dhcpd_config.first || candidate.count != dhcpd_config.count)
+		memset(dhcpd_leases, 0, sizeof(dhcpd_leases));
+	memcpy(&dhcpd_config, &candidate, len);
+	dhcpd_option43_len = len - DHCPD_CONFIG_HEADER;
+	dhcpd_pool_first = dhcpd_config.first;
+	dhcpd_pool_count = dhcpd_config.count;
+	return 1;
 }
 
 void dhcpd_show(void) __banked
@@ -477,9 +564,19 @@ void dhcpd_show(void) __banked
 
 uint8_t dhcpd_set_pool(uint8_t first, __xdata uint8_t count) __banked
 {
-	if (dhcpd_conn || !dhcpd_pool_valid(first, count))
+	static __xdata uint8_t prior_first, prior_count;
+	if (dhcpd_conn)
 		return 0;
-	if (first != dhcpd_pool_first || count != dhcpd_pool_count)
+	prior_first = dhcpd_config.first;
+	prior_count = dhcpd_config.count;
+	dhcpd_config.first = first;
+	dhcpd_config.count = count;
+	if (!dhcpd_pool_valid(&dhcpd_config)) {
+		dhcpd_config.first = prior_first;
+		dhcpd_config.count = prior_count;
+		return 0;
+	}
+	if (first != prior_first || count != prior_count)
 		memset(dhcpd_leases, 0, sizeof(dhcpd_leases));
 	dhcpd_pool_first = first;
 	dhcpd_pool_count = count;
@@ -488,12 +585,19 @@ uint8_t dhcpd_set_pool(uint8_t first, __xdata uint8_t count) __banked
 
 uint8_t dhcpd_start(void) __banked
 {
+	static __xdata uint16_t vid;
+	static const __xdata uint8_t * __xdata address;
 	if (dhcpd_conn)
 		return 1;
-	if (dhcp_state.state != DHCP_OFF || !management_vlan ||
+	vid = ((uint16_t)dhcpd_config.vlan_hi << 8) | dhcpd_config.vlan_lo;
+	if (!vid)
+		vid = management_vlan;
+	address = dhcpd_address(&dhcpd_config);
+	if (dhcp_state.state != DHCP_OFF || !management_vlan || !vid ||
 	    uip_netmask[0] != 0xffff || uip_netmask[1] != HTONS(0xff00) ||
-	    !(uip_hostaddr[1] >> 8) || (uip_hostaddr[1] >> 8) == 255 ||
-	    !dhcpd_pool_valid(dhcpd_pool_first, dhcpd_pool_count))
+	    !address[0] || address[0] >= 224 || !address[3] || address[3] == 255 ||
+	    (vid == management_vlan && memcmp(address, uip_hostaddr, 4)) ||
+	    !dhcpd_pool_valid(&dhcpd_config))
 		return 0;
 
 	uip_ipaddr(server, 255, 255, 255, 255);
@@ -501,10 +605,10 @@ uint8_t dhcpd_start(void) __banked
 	if (!dhcpd_conn)
 		return 0;
 	uip_udp_bind(dhcpd_conn, HTONS(DHCPC_SERVER_PORT));
-	if (dhcpd_vlan != management_vlan || !uip_ipaddr_cmpx(dhcpd_host, uip_hostaddr))
+	if (dhcpd_vlan != vid || memcmp(dhcpd_host, address, 4))
 		memset(dhcpd_leases, 0, sizeof(dhcpd_leases));
-	dhcpd_vlan = management_vlan;
-	uip_ipaddr_copy(dhcpd_host, uip_hostaddr);
+	dhcpd_vlan = vid;
+	memcpy(dhcpd_host, address, 4);
 	return 1;
 }
 
@@ -534,6 +638,7 @@ static void dhcpd_option_ip(uint8_t code, const __xdata uint8_t * __xdata addres
 
 static void dhcpd_reply(uint8_t type, __xdata uint8_t slot, __xdata uint8_t unicast)
 {
+	static const __xdata uint8_t * __xdata router, * __xdata dns1;
 	if (unicast)
 		memcpy(dhcpd_conn->ripaddr, DHCP_P->client_ip, 4);
 
@@ -547,27 +652,46 @@ static void dhcpd_reply(uint8_t type, __xdata uint8_t slot, __xdata uint8_t unic
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_MESSAGE_TYPE;
 	DHCP_OPT[dhcp_state.opt_ptr++] = 1;
 	DHCP_OPT[dhcp_state.opt_ptr++] = type;
-	dhcpd_option_ip(DHCP_SERVER_ID, (const __xdata uint8_t *)uip_hostaddr);
+	dhcpd_option_ip(DHCP_SERVER_ID, (const __xdata uint8_t *)dhcpd_host);
 
 	if (type != DHCP_MESSAGE_NAK) {
-		memcpy(DHCP_P->your_ip, uip_hostaddr, 3);
+		memcpy(DHCP_P->your_ip, dhcpd_host, 3);
 		DHCP_P->your_ip[3] = dhcpd_pool_first + slot;
 		dhcpd_option_ip(DHCP_SUBNET_MASK, (const __xdata uint8_t *)uip_netmask);
-		if ((uip_draddr[0] || uip_draddr[1]) && !uip_ipaddr_cmpx(uip_draddr, uip_hostaddr))
-			dhcpd_option_ip(DHCP_ROUTER, (const __xdata uint8_t *)uip_draddr);
-		if (dns_state.server[0][0] || dns_state.server[0][1] ||
-		    dns_state.server[0][2] || dns_state.server[0][3])
-			dhcpd_option_ip(DHCP_DNS, dns_state.server[0]);
+		router = dhcpd_gateway(&dhcpd_config);
+		if (dhcpd_has_ip(router) && !memcmp(router, dhcpd_host, 3) &&
+		    router[3] && router[3] < 255 && memcmp(router, dhcpd_host, 4))
+			dhcpd_option_ip(DHCP_ROUTER, router);
+		dns1 = dhcpd_has_ip(dhcpd_config.dns[0]) ? dhcpd_config.dns[0] : dns_state.server[0];
+		if (dhcpd_has_ip(dns1)) {
+			dhcpd_option_ip(DHCP_DNS, dns1);
+			if (dhcpd_has_ip(dhcpd_config.dns[1])) {
+				DHCP_OPT[dhcp_state.opt_ptr - 5] = 8;
+				memcpy(DHCP_OPT + dhcp_state.opt_ptr, dhcpd_config.dns[1], 4);
+				dhcp_state.opt_ptr += 4;
+			}
+		} else if (dhcpd_has_ip(dhcpd_config.dns[1])) {
+			dhcpd_option_ip(DHCP_DNS, dhcpd_config.dns[1]);
+		}
+		if (dhcpd_option43_len) {
+			DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_VENDOR_OPTIONS;
+			DHCP_OPT[dhcp_state.opt_ptr++] = dhcpd_option43_len;
+			memcpy(DHCP_OPT + dhcp_state.opt_ptr, dhcpd_config.option43, dhcpd_option43_len);
+			dhcp_state.opt_ptr += dhcpd_option43_len;
+		}
 		DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_LEASE;
 		DHCP_OPT[dhcp_state.opt_ptr++] = 4;
 		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-		DHCP_OPT[dhcp_state.opt_ptr++] = DHCPD_LEASE >> 8;
-		DHCP_OPT[dhcp_state.opt_ptr++] = DHCPD_LEASE & 0xff;
+		DHCP_OPT[dhcp_state.opt_ptr++] = dhcpd_config.lease_hi;
+		DHCP_OPT[dhcp_state.opt_ptr++] = dhcpd_config.lease_lo;
 	}
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	memset(DHCP_OPT + dhcp_state.opt_ptr, 0, 60 - dhcp_state.opt_ptr);
-	uip_udp_send(sizeof(struct dhcp_pkt) + 60);
+	if (dhcp_state.opt_ptr < 60) {
+		memset(DHCP_OPT + dhcp_state.opt_ptr, 0, 60 - dhcp_state.opt_ptr);
+		dhcp_state.opt_ptr = 60;
+	}
+	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 }
 
 void dhcpd_callback(void) __banked
@@ -624,7 +748,7 @@ void dhcpd_callback(void) __banked
 		dhcp_state.opt_ptr += length;
 		remaining -= length;
 	}
-	if (!ended || (server_id && memcmp(server_id, uip_hostaddr, 4)))
+	if (!ended || (server_id && memcmp(server_id, dhcpd_host, 4)))
 		return;
 
 	slot = free_slot = DHCPD_POOL_MAX;
@@ -657,7 +781,7 @@ void dhcpd_callback(void) __banked
 	if (!requested)
 		return;
 	if (slot == DHCPD_POOL_MAX || requested[3] != dhcpd_pool_first + slot ||
-	    memcmp(requested, uip_hostaddr, 3)) {
+	    memcmp(requested, dhcpd_host, 3)) {
 		if (type == DHCP_MESSAGE_REQUEST && server_id)
 			dhcpd_reply(DHCP_MESSAGE_NAK, 0, 0);
 		return;
@@ -665,7 +789,7 @@ void dhcpd_callback(void) __banked
 
 	switch (type) {
 	case DHCP_MESSAGE_REQUEST:
-		dhcpd_leases[slot].remaining = DHCPD_LEASE;
+		dhcpd_leases[slot].remaining = ((uint16_t)dhcpd_config.lease_hi << 8) | dhcpd_config.lease_lo;
 		dhcpd_reply(DHCP_MESSAGE_ACK, slot, has_ciaddr);
 		break;
 	case DHCP_MESSAGE_RELEASE:
@@ -676,4 +800,39 @@ void dhcpd_callback(void) __banked
 		dhcpd_leases[slot].remaining = DHCPD_DECLINE_HOLD;
 		break;
 	}
+}
+
+
+/* Divert only DHCP and the service address's ARP on the selected VLAN. */
+uint8_t dhcpd_input(void) __banked
+{
+#define DHCPD_IP ((__xdata struct uip_udpip_hdr *)(uip_buf + UIP_LLH_LEN))
+	if (!dhcpd_conn || rx_packet_vlan != dhcpd_vlan || uip_len < UIP_LLH_LEN)
+		return 0;
+	if (uip_buf[UIP_LLH_LEN - 2] == 0x08 && uip_buf[UIP_LLH_LEN - 1] == 0x06 &&
+	    dhcpd_vlan != management_vlan) {
+		uip_ipaddr_copy(dhcpd_saved_host, uip_hostaddr);
+		uip_ipaddr_copy(uip_hostaddr, dhcpd_host);
+		uip_arp_service_input();
+		uip_ipaddr_copy(uip_hostaddr, dhcpd_saved_host);
+		if (uip_len)
+			tcpip_output_vlan(uip_buf, uip_len, dhcpd_vlan);
+		return 1;
+	}
+	if (uip_buf[UIP_LLH_LEN - 2] != 0x08 || uip_buf[UIP_LLH_LEN - 1] != 0x00 ||
+	    uip_len < UIP_LLH_LEN + UIP_IPUDPH_LEN || DHCPD_IP->vhl != 0x45 ||
+	    DHCPD_IP->proto != UIP_PROTO_UDP || DHCPD_IP->srcport != HTONS(DHCPC_CLIENT_PORT) ||
+	    DHCPD_IP->destport != HTONS(DHCPC_SERVER_PORT))
+		return 0;
+
+	uip_ipaddr_copy(dhcpd_saved_host, uip_hostaddr);
+	uip_ipaddr_copy(uip_hostaddr, dhcpd_host);
+	uip_input();
+	uip_ipaddr_copy(uip_hostaddr, dhcpd_saved_host);
+	if (uip_len) {
+		uip_arp_dhcp_output();
+		tcpip_output_vlan(uip_buf, uip_len, dhcpd_vlan);
+	}
+	return 1;
+#undef DHCPD_IP
 }

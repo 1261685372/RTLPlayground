@@ -1034,6 +1034,8 @@ void handle_rx(void)
 				tcpip_output();
 			}
 		} else if (ETH_IN->ether_type == HTONS(0x0806)) { // ARP
+			if (dhcpd_input())
+				continue;
 			if (!management_vlan || management_vlan == rx_packet_vlan) {
 				uip_arp_arpin();
 				if (uip_len) {
@@ -1043,6 +1045,8 @@ void handle_rx(void)
 		} else if (ETH_IN->ether_type == HTONS(0x0800)) { // IPv4
 			if (dhcp_snoop_on)
 				dhcp_snoop_in();
+			if (((uip_buf[0] & 1) || !memcmp(uip_buf, uip_ethaddr.addr, 6)) && dhcpd_input())
+				continue;
 			if ((!management_vlan || management_vlan == rx_packet_vlan)
 			    && ((uip_buf[0] & 1) || !memcmp(uip_buf, uip_ethaddr.addr, 6))) {
 				uip_arp_ipin();
