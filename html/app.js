@@ -128,11 +128,9 @@ var LANG = {
         c_half: "half",
         c_yes: "yes",
         c_no: "no",
-        d_system: "System",
-        d_traffic: "Traffic",
-        d_traffic_h: "packets/s, live",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
+        d_system: "Device information",
+        d_ports: "Port information",
+        d_stp: "STP state",
         d_txbad: "TX bad",
         d_rxbad: "RX bad",
         i_host: "Hostname",
@@ -148,7 +146,6 @@ var LANG = {
         i_pcb: "PCB",
         i_temp: "Temperature",
         i_flash: "Flash",
-        i_syslog: "Syslog",
         p_state: "State",
         p_disabled: "disabled",
         p_up: "up",
@@ -546,11 +543,9 @@ var LANG = {
         c_half: "半二重",
         c_yes: "はい",
         c_no: "いいえ",
-        d_system: "システム",
-        d_traffic: "トラフィック",
-        d_traffic_h: "パケット/秒、リアルタイム",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
+        d_system: "機器情報",
+        d_ports: "ポート情報",
+        d_stp: "STP 状態",
         d_txbad: "TX 異常",
         d_rxbad: "RX 異常",
         i_host: "ホスト名",
@@ -566,7 +561,6 @@ var LANG = {
         i_pcb: "PCB",
         i_temp: "温度",
         i_flash: "フラッシュ",
-        i_syslog: "Syslog",
         p_state: "状態",
         p_disabled: "無効",
         p_up: "アップ",
@@ -938,11 +932,9 @@ var LANG = {
         c_half: "半双工",
         c_yes: "是",
         c_no: "否",
-        d_system: "系统",
-        d_traffic: "流量",
-        d_traffic_h: "包/秒，实时",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
+        d_system: "设备信息",
+        d_ports: "端口信息",
+        d_stp: "生成树状态",
         d_txbad: "TX 错误",
         d_rxbad: "RX 错误",
         i_host: "主机名",
@@ -958,7 +950,6 @@ var LANG = {
         i_pcb: "PCB",
         i_temp: "温度",
         i_flash: "Flash",
-        i_syslog: "Syslog",
         p_state: "状态",
         p_disabled: "已禁用",
         p_up: "已连接",
@@ -1355,11 +1346,9 @@ var LANG = {
         c_half: "semidúplex",
         c_yes: "sí",
         c_no: "no",
-        d_system: "Sistema",
-        d_traffic: "Tráfico",
-        d_traffic_h: "paquetes/s, en vivo",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
+        d_system: "Información del dispositivo",
+        d_ports: "Información de puertos",
+        d_stp: "Estado STP",
         d_txbad: "TX erróneos",
         d_rxbad: "RX erróneos",
         i_host: "Nombre de host",
@@ -1374,7 +1363,6 @@ var LANG = {
         i_hw: "Hardware",
         i_pcb: "PCB",
         i_flash: "Flash",
-        i_syslog: "Syslog",
         p_state: "Estado",
         p_disabled: "deshabilitado",
         p_up: "activo",
@@ -1767,11 +1755,9 @@ var LANG = {
         c_half: "half",
         c_yes: "oui",
         c_no: "non",
-        d_system: "Système",
-        d_traffic: "Trafic",
-        d_traffic_h: "paquets/s (en direct)",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
+        d_system: "Informations sur l’appareil",
+        d_ports: "Informations sur les ports",
+        d_stp: "État STP",
         d_txbad: "TX KO",
         d_rxbad: "RX KO",
         i_host: "Nom d'hote",
@@ -1787,7 +1773,6 @@ var LANG = {
         i_pcb: "PCB",
         i_temp: "Température",
         i_flash: "Taille Flash",
-        i_syslog: "Journal système",
         p_state: "Etat",
         p_disabled: "Inactif",
         p_up: "Actif",
@@ -2176,11 +2161,9 @@ var LANG = {
         c_half: "halb",
         c_yes: "ja",
         c_no: "nein",
-        d_system: "System",
-        d_traffic: "Datenverkehr",
-        d_traffic_h: "Pakete/s, live",
-        d_txpps: "TX Pakete/s",
-        d_rxpps: "RX Pakete/s",
+        d_system: "Geräteinformationen",
+        d_ports: "Portinformationen",
+        d_stp: "STP-Zustand",
         d_txbad: "TX fehlerhaft",
         d_rxbad: "RX fehlerhaft",
         i_host: "Hostname",
@@ -2196,7 +2179,6 @@ var LANG = {
         i_pcb: "PCB",
         i_temp: "Temperatur",
         i_flash: "Flash",
-        i_syslog: "Syslog",
         p_state: "Zustand",
         p_disabled: "deaktiviert",
         p_up: "verbunden",
@@ -2600,7 +2582,9 @@ function badge(txt, cls, tip) {
 }
 
 function linkBadge(p) {
-    return !p.enabled ? badge(t("c_off")) : (p.link != "DOWN" ? badge(p.link, "ok") : badge(t("c_down")));
+    if (!p.enabled) return badge(t("c_off"));
+    if (!p.link) return "-";
+    return p.link !== "DOWN" ? badge(p.link, "ok") : badge(t("c_down"));
 }
 
 function applyTheme() {
@@ -3062,9 +3046,10 @@ var IDLE_STOP_MS = 600000,
     });
 });
 
-function Poller(fn, ms) {
+function Poller(fn, ms, keepActive) {
     this.fn = fn;
     this.ms = ms;
+    this.keepActive = keepActive;
     this.on = false;
     this.t = null
 }
@@ -3081,12 +3066,14 @@ Poller.prototype.stop = function() {
 Poller.prototype.tick = function(gen) {
     var self = this;
     if (!self.on || gen !== self.gen) return;
-    var quiet = document.hidden || Date.now() - lastInput > IDLE_STOP_MS;
+    var start = Date.now();
+    var quiet = document.hidden || (!self.keepActive && start - lastInput > IDLE_STOP_MS);
     var run = quiet ? Promise.resolve() : Promise.resolve().then(self.fn).catch(function() {});
     run.then(function() {
-        if (self.on && gen === self.gen) self.t = setTimeout(function() {
-            self.tick(gen)
-        }, self.ms);
+        if (self.on && gen === self.gen) {
+            var delay = self.keepActive ? self.ms - (Date.now() - start) % self.ms : self.ms;
+            self.t = setTimeout(function() { self.tick(gen); }, delay);
+        }
     });
 };
 
@@ -3096,14 +3083,16 @@ function byPort(a) {
     })
 }
 
+var statusRequest;
 function pollStatus() {
-    return Promise.all([
+    if (statusRequest) return statusRequest;
+    statusRequest = Promise.all([
         getJSON("/ports.json"),
         getJSON("/traffic.json")
     ]).then(function([s,t]) {
         byPort(s);
-        byPort(t);
-        s = s.map((item,i) => ({ ...item, ...t[i]}));
+        var traffic = new Map(t.map(function(p) { return [p.port, p]; }));
+        s = s.map(function(p) { return { ...p, ...traffic.get(p.port) }; });
         S.ports = s;
         var now = Date.now();
         if (!S.n) {
@@ -3117,29 +3106,48 @@ function pollStatus() {
             });
             buildStrip();
         }
-        if (S.prev) {
-            var dt = (now - S.prevT) / 1000;
-            if (dt > 0.2) s.forEach(function(p, i) {
-                var q = S.prev[i];
+        var dt = (now - S.prevT) / 1000;
+        if (S.prev && dt > 0.2) {
+            var previous = new Map(S.prev.map(function(p) { return [p.port, p]; }));
+            S.rates = [];
+            s.forEach(function(p) {
+                var q = previous.get(p.port);
                 if (q) S.rates[p.port - 1] = {
-                    tx: Number(BigInt(p.txG) - BigInt(q.txG)) / dt,
-                    rx: Number(BigInt(p.rxG) - BigInt(q.rxG)) / dt,
+                    tx: counterRate(p.txG, q.txG, dt),
+                    rx: counterRate(p.rxG, q.rxG, dt),
+                    txMbps: counterRate(p.txOct, q.txOct, dt, 8 / 1e6),
+                    rxMbps: counterRate(p.rxOct, q.rxOct, dt, 8 / 1e6)
                 };
             });
         }
-        S.prev = s;
-        S.prevT = now;
+        if (dt > 0.2) {
+            S.prev = s;
+            S.prevT = now;
+        }
         updateStrip();
         var hk = tabHooks[curTab];
         if (hk && hk.status) hk.status();
-    });
+    }).finally(function() { statusRequest = null; });
+    return statusRequest;
 }
-var statusPoller = new Poller(pollStatus, 2500);
+var statusPoller = new Poller(function() {
+    if (curTab !== "dash") return pollStatus();
+}, 2500);
 statusPoller.start();
 
 function needPorts(fn) {
     if (S.n) return fn();
     pollStatus().then(fn).catch(function() {});
+}
+
+function counterRate(current, previous, seconds, factor = 1) {
+    if (current == null || previous == null) return null;
+    var delta = BigInt(current) - BigInt(previous);
+    return delta >= 0n ? Number(delta) * factor / seconds : null;
+}
+
+function counterText(v) {
+    return v == null ? "-" : BigInt(v).toString();
 }
 
 function fmtPps(v) {
@@ -3213,10 +3221,10 @@ function updateStrip() {
             lb = $("ppl" + i);
         if (!el) return;
         el.classList.toggle("dis", !p.enabled);
-        var up = p.enabled && p.link != "DOWN";
+        var up = p.enabled && p.link && p.link !== "DOWN";
         el.classList.toggle("up", !!up);
         if (up) el.style.setProperty("--pc", "var(" + "--s" + p.link.replace(/\-[HF]D$/,"").replace("2.5G","2G5").toLowerCase() + ")");
-        lb.textContent = !p.enabled ? t("c_off") : (p.link != "DOWN" ? p.link : t("c_down"));
+        lb.textContent = !p.enabled ? t("c_off") : (p.link === "DOWN" ? t("c_down") : p.link || "-");
     });
     if (S.tip != null) portTip(S.tip);
     if (S.detail != null) {
@@ -3265,11 +3273,11 @@ function portRows(p) {
         [t("c_type"), p.isSFP ? "SFP" : "RJ45"]
     ];
     if (p.name) rows.push([t("c_name"), p.name]);
-    rows.push([t("p_state"), !p.enabled ? t("p_disabled") : (p.link != "DOWN" ? t("p_up") + " " + p.link : t("c_down"))]);
-    rows.push([t("st_txg"), BigInt(p.txG) + " " + t("p_pkts")]);
-    rows.push([t("st_txb"), BigInt(p.txB) + " " + t("p_pkts")]);
-    rows.push([t("st_rxg"), BigInt(p.rxG) + " " + t("p_pkts")]);
-    rows.push([t("st_rxb"), BigInt(p.rxB) + " " + t("p_pkts")]);
+    rows.push([t("p_state"), !p.enabled ? t("p_disabled") : (p.link === "DOWN" ? t("c_down") : p.link ? t("p_up") + " " + p.link : "-")]);
+    rows.push([t("st_txg"), p.txG == null ? "-" : counterText(p.txG) + " " + t("p_pkts")]);
+    rows.push([t("st_txb"), p.txB == null ? "-" : counterText(p.txB) + " " + t("p_pkts")]);
+    rows.push([t("st_rxg"), p.rxG == null ? "-" : counterText(p.rxG) + " " + t("p_pkts")]);
+    rows.push([t("st_rxb"), p.rxB == null ? "-" : counterText(p.rxB) + " " + t("p_pkts")]);
     if (p.isSFP) {
         if (p.sfp_vendor) rows.push([t("p_module"), [p.sfp_vendor, p.sfp_model, p.sfp_serial].filter(Boolean).join(" / ")]);
         var ext = p.sfp_options & 0x40;
@@ -3339,22 +3347,18 @@ function renderInfo() {
         ["i_hw", "hw_ver"],
         ["i_pcb", "pcb_ver"],
         ["i_temp", "chip_temp"],
-        ["i_flash", "flash_size"],
-        ["i_syslog", "syslog_server"]
+        ["i_flash", "flash_size"]
     ];
-    var tb = $("sysinfo");
+    var tb = $("sysinfo").tBodies[0];
     tb.innerHTML = "";
+    var row;
     m.forEach(function(r) {
         var v = S.info[r[1]];
         if (r[1] === "uptime") v = fmtUptime(v);
         if (v == null || v === "") return;
-        tb.appendChild(h("tr", null, [h("td", {
-            class: "mut",
-            text: t(r[0])
-        }), h("td", {
-            class: "mono",
-            text: String(v)
-        })]));
+        if (!row || row.cells.length === 4) row = tb.insertRow();
+        row.appendChild(h("th", {text: t(r[0])}));
+        row.insertCell().appendChild(h("span", {class: "mono", text: String(v)}));
     });
     if (S.info.hostname) {
         $("brandname").textContent = $("brandname").title = document.title = S.info.hostname;
@@ -3373,30 +3377,99 @@ function pollInfo() {
     });
 }
 
+var dashVlans = {};
+var dashStp = {};
+var dashLags = {};
+
 function dashStatus() {
-    var tb = $("traffic").tBodies[0];
-    if (tb.rows.length !== S.n) {
+    var tb = $("dashports").tBodies[0];
+    if (tb.rows.length !== S.ports.length) {
         tb.innerHTML = "";
-        for (var i = 0; i < S.n; i++) {
+        S.ports.forEach(function() {
             var tr = tb.insertRow();
-            for (var c = 0; c < 6; c++) tr.insertCell().className = c >= 2 ? "num" : "";
-        }
+            for (var c = 0; c < 9; c++) tr.insertCell().className = c >= 3 && c < 7 ? "num" : "";
+        });
     }
-    S.ports.forEach(function(p) {
-        var r = tb.rows[p.port - 1];
-        if (!r) return;
-        var rt = S.rates[p.port - 1];
-        r.cells[0].textContent = portLabel(p);
-        r.cells[1].innerHTML = linkBadge(p);
-        r.cells[2].textContent = rt ? fmtPps(rt.tx) : "-";
-        r.cells[3].textContent = rt ? fmtPps(rt.rx) : "-";
-        r.cells[4].textContent = BigInt(p.txB).toString();
-        r.cells[5].textContent = BigInt(p.rxB).toString();
+    S.ports.forEach(function(p, i) {
+        var cells = tb.rows[i].cells;
+        var rt = p.link && S.rates[p.port - 1] || {};
+        cells[0].textContent = portLabel(p);
+        cells[1].innerHTML = linkBadge(p);
+        cells[2].textContent = dashVlans[p.port] || "-";
+        cells[3].textContent = rt.txMbps == null ? "-" : rt.txMbps.toFixed(3);
+        cells[4].textContent = rt.rxMbps == null ? "-" : rt.rxMbps.toFixed(3);
+        cells[3].title = rt.tx == null ? "" : fmtPps(rt.tx) + " pps";
+        cells[4].title = rt.rx == null ? "" : fmtPps(rt.rx) + " pps";
+        cells[5].textContent = counterText(p.txB);
+        cells[6].textContent = counterText(p.rxB);
+        cells[7].textContent = dashStp[p.port] || "-";
+        cells[8].textContent = dashLags[p.port] || "-";
     });
 }
+
+function dashPollTopology() {
+    return Promise.allSettled([
+        getJSON("/stp.json").then(function(data) {
+            var states = {};
+            if (data.on) data.ports.forEach(function(p) {
+                var state = p.f & STP_PF.TRIP ? t("stp_trip") :
+                    (p.lk ? t("stp_s" + p.st) : t("stp_nolink"));
+                (p.mbr || [p.p]).forEach(function(port) { states[port] = state; });
+            });
+            dashStp = states;
+        }),
+        getJSON("/lag.json").then(function(data) {
+            var groups = {};
+            data.lags.forEach(function(group) {
+                group.members.forEach(function(port) {
+                    var state = group.type === "lacp" ?
+                        (group.active_members.includes(port) ? "LACP" : t("lacp_neg")) :
+                        t("lag_static");
+                    groups[port] = "LAG " + (group.lagNum + 1) + " · " + state;
+                });
+            });
+            dashLags = groups;
+        })
+    ]);
+}
+
+async function dashLoadVlans() {
+    var data = await getJSON("/vlanlist.json");
+    var members = {};
+    for (var vlan of data.vlan) {
+        if (curTab !== "dash") return;
+        var detail = await getJSON("/vlan.json?vid=" + vlan.id);
+        var ports = new Set(detail.tagged_members.concat(detail.untagged_members));
+        ports.forEach(function(port) {
+            if (!members[port]) members[port] = [];
+            members[port].push(vlan.id);
+        });
+    }
+    Object.keys(members).forEach(function(port) {
+        members[port] = rangeStr(members[port].sort(function(a, b) { return a - b; }));
+    });
+    dashVlans = members;
+}
+
+var dashRequest;
+function dashRefresh() {
+    if (dashRequest) return dashRequest;
+    dashRequest = Promise.allSettled([
+        pollStatus(), pollInfo(), dashPollTopology(), dashLoadVlans()
+    ]).then(function() {
+        if (curTab === "dash") dashStatus();
+    }).finally(function() { dashRequest = null; });
+    return dashRequest;
+}
+
+var dashPoller = new Poller(dashRefresh, 5000, true);
 tabHooks.dash = {
     enter: function() {
-        pollInfo().catch(function() {})
+        dashStatus();
+        dashPoller.start();
+    },
+    leave: function() {
+        dashPoller.stop();
     },
     status: dashStatus,
 };
@@ -4030,10 +4103,10 @@ function statsStatus() {
         r.cells[0].textContent = p.port;
         r.cells[1].textContent = p.name || "";
         r.cells[2].innerHTML = linkBadge(p);
-        r.cells[3].textContent = BigInt(p.txG).toString();
-        r.cells[4].textContent = BigInt(p.txB).toString();
-        r.cells[5].textContent = BigInt(p.rxG).toString();
-        r.cells[6].textContent = BigInt(p.rxB).toString();
+        r.cells[3].textContent = counterText(p.txG);
+        r.cells[4].textContent = counterText(p.txB);
+        r.cells[5].textContent = counterText(p.rxG);
+        r.cells[6].textContent = counterText(p.rxB);
     });
 }
 tabHooks.stats = {
@@ -6684,7 +6757,7 @@ window.addEventListener("hashchange", function() {
     if (!TABS.some(function(tb) {
             return tb.id === id
         })) id = "dash";
-    pollInfo().catch(function() {});
+    if (id !== "dash") pollInfo().catch(function() {});
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
         if (x && x.split(/\r?\n/).some(function(l) {

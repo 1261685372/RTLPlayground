@@ -115,6 +115,15 @@ table.t tr:hover td{background:var(--sel)}
 table.t tr.sel{background:var(--panel2); font-weight: bold;}
 .num{font-variant-numeric:tabular-nums;text-align:right}
 .scrollx{overflow-x:auto}
+#sysinfo th{font-weight:500;white-space:normal;min-width:100px}
+#sysinfo td{width:35%;overflow-wrap:anywhere}
+@media (max-width:560px) {
+  #sysinfo{table-layout:fixed}
+  #sysinfo th{min-width:0;overflow-wrap:anywhere}
+  #sysinfo td{width:32%}
+}
+#dashports td:not(:nth-child(3)){white-space:nowrap}
+#dashports td:nth-child(3){min-width:80px;overflow-wrap:anywhere}
 input.in,select.in,textarea.in{
   background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:5px 8px;outline:none;
 }
@@ -271,13 +280,26 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 
   <main>
     <section class="tab act" id="tab-dash">
-      <div class="grid2">
-        <div class="card"><h2 data-i18n="d_system">System</h2><table class="t" id="sysinfo"></table></div>
-        <div class="card"><h2><span data-i18n="d_traffic">Traffic</span> <span class="hint" data-i18n="d_traffic_h">packets/s, live</span></h2>
-          <div class="scrollx"><table class="t" id="traffic">
-            <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th class="num" data-i18n="d_txpps">TX pps</th><th class="num" data-i18n="d_rxpps">RX pps</th><th class="num" data-i18n="d_txbad">TX bad</th><th class="num" data-i18n="d_rxbad">RX bad</th></tr></thead>
-            <tbody></tbody></table></div>
-        </div>
+      <div class="card">
+        <h2 id="dash-system-title" data-i18n="d_system">Device information</h2>
+        <table class="t" id="sysinfo" aria-labelledby="dash-system-title"><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h2 id="dash-ports-title" data-i18n="d_ports">Port information</h2>
+        <div class="scrollx" tabindex="0" role="region" aria-labelledby="dash-ports-title"><table class="t" id="dashports" aria-labelledby="dash-ports-title">
+          <thead><tr>
+            <th scope="col" data-i18n="c_port">Port</th>
+            <th scope="col" data-i18n="c_link">Link</th>
+            <th scope="col"><a href="#vlan" data-i18n="v_vid">VLAN ID</a></th>
+            <th scope="col" class="num">TX Mbps</th>
+            <th scope="col" class="num">RX Mbps</th>
+            <th scope="col" class="num" data-i18n="d_txbad">TX errors</th>
+            <th scope="col" class="num" data-i18n="d_rxbad">RX errors</th>
+            <th scope="col"><a href="#stp" data-i18n="d_stp">STP state</a></th>
+            <th scope="col"><a href="#lag" data-i18n="nav_lag">LAG</a></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
       </div>
     </section>
 

@@ -399,8 +399,8 @@ Object representing static and LACP lags
 ## traffic
 ```json
 [
-    {"port":1,"link":"1000M","txG":"0x6ce","txB":"0x0","rxG":"0x7f6","rxB":"0x0","macs":"0x1"},
-    {"port":2,"link":"DOWN","txG":"0x0","txB":"0x0","rxG":"0x0","rxB":"0x0","macs":"0x0"},
+    {"port":1,"link":"1000M","txG":"0x6ce","txB":"0x0","rxG":"0x7f6","txOct":"0x34180","rxOct":"0x40100","rxB":"0x0","macs":"0x1"},
+    {"port":2,"link":"DOWN","txG":"0x0","txB":"0x0","rxG":"0x0","txOct":"0x0","rxOct":"0x0","rxB":"0x0","macs":"0x0"},
     ...
 ]
 ```
@@ -413,6 +413,8 @@ Object representing static and LACP lags
 | `txB` | Number of transmitted bad frames
 | `rxG` | Number of received good frames
 | `rxB` | Number of received bad frames
+| `txOct` | Transmitted interface octets (64-bit)
+| `rxOct` | Received interface octets (64-bit)
 | `macs` | Number of MAC addresses learned from this port
 
 ## vlan

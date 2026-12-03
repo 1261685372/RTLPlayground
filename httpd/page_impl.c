@@ -1184,6 +1184,14 @@ void send_traffic(void)
 		STAT_GET(STAT_COUNTER_RX_PKTS, i);
 		counter_to_html();
 
+		str_code_to_html("\"," JSONQUOTE("txOct") ":\"0x");
+		STAT_GET(STAT_COUNTER_TX_OCTETS, i);
+		counter_to_html();
+
+		str_code_to_html("\"," JSONQUOTE("rxOct") ":\"0x");
+		STAT_GET(STAT_COUNTER_RX_OCTETS, i);
+		counter_to_html();
+
 		str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
 		STAT_GET(STAT_COUNTER_ERR_PKTS, i);
 		reg_to_html(RTL837X_STAT_V_HIGH);	// 32bit RX packet errors
@@ -1193,7 +1201,7 @@ void send_traffic(void)
 		char_to_html('"');
 		char_to_html('}');
 
-		if(slen > TCP_OUTBUF_SIZE - 200) {	//arbitrary TODO workout good number
+		if (slen > TCP_OUTBUF_SIZE - 256) {
 			dbg_string("send_traffic truncated");
 			break;
 		}
