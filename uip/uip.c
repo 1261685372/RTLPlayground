@@ -1029,7 +1029,10 @@ uip_process(u8_t flag) __banked
     
     /* Check if we have a DHCP packet, otherwise check if the packet is destined for our IP address. */
 #if !UIP_CONF_IPV6
-    if(!(BUF->proto == UIP_PROTO_UDP && UDPBUF->destport == HTONS(DHCPC_CLIENT_PORT))) {
+    if(!(BUF->proto == UIP_PROTO_UDP && uip_len >= UIP_IPUDPH_LEN &&
+         (UDPBUF->destport == HTONS(DHCPC_CLIENT_PORT) ||
+          (UDPBUF->destport == HTONS(DHCPC_SERVER_PORT) &&
+           uip_ipaddr_cmpc(BUF->destipaddr, all_ones_addr))))) {
       if(!uip_ipaddr_cmpx(BUF->destipaddr, uip_hostaddr)) {
         UIP_STAT(++uip_stat.ip.drop);
         goto drop;
@@ -1197,6 +1200,10 @@ uip_process(u8_t flag) __banked
     UIP_LOG("udp: too short.");
     goto drop;
   }
+  if(UDPBUF->destport == HTONS(DHCPC_SERVER_PORT) &&
+     HTONS(UDPBUF->udplen) != uip_len - UIP_IPH_LEN) {
+    goto drop;
+  }
 #if UIP_UDP_CHECKSUMS
   uip_len = uip_len - UIP_IPUDPH_LEN;
   uip_appdata = &uip_buf[UIP_LLH_LEN + UIP_IPUDPH_LEN];
@@ -1273,6 +1280,10 @@ uip_process(u8_t flag) __banked
 
   uip_ipaddr_copy(BUF->srcipaddr, uip_hostaddr);
   uip_ipaddr_copy(BUF->destipaddr, uip_udp_conn->ripaddr);
+  /* A DHCP renewal can send one unicast reply from the broadcast socket. */
+  if(uip_udp_conn->lport == HTONS(DHCPC_SERVER_PORT)) {
+    uip_udp_conn->ripaddr[0] = uip_udp_conn->ripaddr[1] = 0xffff;
+  }
    
   uip_appdata = &uip_buf[UIP_LLH_LEN + UIP_IPTCPH_LEN];
 

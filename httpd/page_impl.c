@@ -267,7 +267,13 @@ void send_basic_info(void)
 			send_sfp_info(1);
 		}
 	}
-	str_code_to_html("\",\"dhcp_snoop\":");
+	str_code_to_html("\",\"dhcp_server\":");
+	bool_to_json(dhcpd_conn != 0);
+	str_code_to_html(",\"dhcp_pool_first\":");
+	itoa_html(dhcpd_pool_first);
+	str_code_to_html(",\"dhcp_pool_count\":");
+	itoa_html(dhcpd_pool_count);
+	str_code_to_html(",\"dhcp_snoop\":");
 	bool_to_json(dhcp_snoop_on);
 	str_code_to_html(",\"dhcp_trusted_ports\":[");
 	__bit first = true;

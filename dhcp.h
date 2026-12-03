@@ -18,6 +18,15 @@ void dhcp_stop(void) __banked;
 // void dhcp_periodic(void) __banked;
 void dhcp_callback(uint16_t lport) __banked;
 
+#define DHCPD_POOL_MAX 8
+extern __xdata uint8_t dhcpd_pool_first, dhcpd_pool_count;
+extern __xdata struct uip_udp_conn * __xdata dhcpd_conn;
+uint8_t dhcpd_start(void) __banked;
+void dhcpd_stop(void) __banked;
+void dhcpd_tick(void) __banked;
+uint8_t dhcpd_set_pool(uint8_t first, __xdata uint8_t count) __banked;
+void dhcpd_callback(void) __banked;
+void dhcpd_show(void) __banked;
 
 struct dhcp_state {
 	uint8_t state;

@@ -24,6 +24,7 @@ only the following features are provided:
   remark, police or count frames
 - DHCP snooping: DHCP server replies only from trusted ports, and a table of
   the bindings it saw
+- DHCP server for the management VLAN with a configurable pool of up to eight addresses
 - Detailed information on port packet statistics
 - Configuration saved to flash via the web-interface
 - Firmware updates via the web
@@ -33,7 +34,7 @@ only the following features are provided:
 
 While the firmware provides already considerable improvements over the original managed firmware,
 the firmware still lacks support for the proprietary loop prevention
-protocols as well as DHCP. Spanning Tree is available (see doc/stp.md), but is
+protocols. Spanning Tree is available (see doc/stp.md), but is
 a simplified implementation - read that document before enabling it on a
 switch you administer over the network. If you need these features, do not install the playground on your managed
 devices. In any case, installation is strongly discouraged unless you can at least make
@@ -458,6 +459,7 @@ The following documents give further documentation on specific features of the R
 - [Storm control](doc/storm_control.md)
 - [ACL](doc/acl.md)
 - [DHCP snooping](doc/dhcp-snooping.md)
+- [DHCP server](doc/dhcp-server.md)
 - [Modifications and Flash replacement](doc/mods.md)
 - [Internal RAM and the stack](doc/internal-ram.md)
 

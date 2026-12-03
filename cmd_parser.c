@@ -815,6 +815,28 @@ void parse_acl(void)
 }
 
 
+static __code const char dhcpd_network_error[] = "Disable the DHCP server before changing network settings\n";
+
+static void parse_dhcpd(void)
+{
+	static __xdata uint8_t first;
+
+	if (cmd_words_len == 1) {
+		dhcpd_show();
+	} else if (cmd_words_len == 2 && cmd_compare(1, "on")) {
+		if (!dhcpd_start())
+			cmd_error("DHCP server needs a static /24 management IP, a management VLAN, a valid pool and a free UDP slot\n");
+	} else if (cmd_words_len == 2 && cmd_compare(1, "off")) {
+		dhcpd_stop();
+	} else if (cmd_words_len == 4 && cmd_compare(1, "pool") && cmd_word_number(2, 254)) {
+		first = atoi_results_short;
+		if (!cmd_word_number(3, DHCPD_POOL_MAX) || !dhcpd_set_pool(first, atoi_results_short))
+			cmd_error("Disable the DHCP server before changing to a valid, non-overlapping pool\n");
+	} else {
+		cmd_error("Usage: dhcpd [on|off|pool <first host octet> <count>]\n");
+	}
+}
+
 void parse_dhcp_snooping(void)
 {
 	if (cmd_words_len < 2 || !cmd_compare(1, "snooping"))
@@ -877,6 +899,10 @@ void parse_vlan(void)
 		if (cmd_compare(2, "mgmt")) {
 			if (management_vlan == vlan_settings.vlan) {
 				print_string("Management VLAN unchanged\n");
+				return;
+			}
+			if (dhcpd_conn) {
+				cmd_error(dhcpd_network_error);
 				return;
 			}
 			port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, true);
@@ -2318,7 +2344,10 @@ void cmd_parser(void) __banked
 			ntp_parse();
 		} else if (cmd_compare(0, "ip")) {
 			if (cmd_compare(1, "dhcp")) {
-				dhcp_start();
+				if (dhcpd_conn)
+					cmd_error(dhcpd_network_error);
+				else
+					dhcp_start();
 			} else if (cmd_words_len == 1) {
 				print_string("Current IP: ");
 				print_ip(uip_hostaddr);
@@ -2332,6 +2361,10 @@ void cmd_parser(void) __banked
 				write_char('\n');
 			} else {
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcpd_conn && memcmp(ip, uip_hostaddr, 4)) {
+						cmd_error(dhcpd_network_error);
+						return;
+					}
 					if (dhcp_state.state)
 						dhcp_stop();
 					uip_ipaddr(&uip_hostaddr, ip[0], ip[1], ip[2], ip[3]);
@@ -2350,6 +2383,10 @@ void cmd_parser(void) __banked
 				print_ip(uip_draddr); write_char('\n');
 			} else {
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcpd_conn && memcmp(ip, uip_draddr, 4)) {
+						cmd_error(dhcpd_network_error);
+						return;
+					}
 					uip_ipaddr(&uip_draddr, ip[0], ip[1], ip[2], ip[3]);
 					print_string("Setting gw: ");
 					print_ip(ip); write_char('\n');
@@ -2364,6 +2401,10 @@ void cmd_parser(void) __banked
 				print_ip(uip_netmask); write_char('\n');
 			} else {
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcpd_conn && memcmp(ip, uip_netmask, 4)) {
+						cmd_error(dhcpd_network_error);
+						return;
+					}
 					uip_ipaddr(&uip_netmask, ip[0], ip[1], ip[2], ip[3]);
 					print_string("Setting netmask: ");
 					print_ip(ip); write_char('\n');
@@ -2463,6 +2504,8 @@ void cmd_parser(void) __banked
 			parse_acl();
 		} else if (cmd_compare(0, "dhcp")) {
 			parse_dhcp_snooping();
+		} else if (cmd_compare(0, "dhcpd")) {
+			parse_dhcpd();
 		} else if (cmd_compare(0, "sds")) {
 			print_reg(RTL837X_REG_SDS_MODES);
 			write_char('\n');

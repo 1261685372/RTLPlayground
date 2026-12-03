@@ -587,6 +587,23 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </div>
       </div>
     </section>
+    <section class="tab" id="tab-dhcp-server">
+      <div class="card"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
+        <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
+          <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+            <span class="switch"><input type="checkbox" id="dhcpd-on"><i></i></span></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_first">First host octet</span>
+            <input class="in" id="dhcpd-first" type="number" min="1" max="254"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_count">Address count</span>
+            <input class="in" id="dhcpd-count" type="number" min="1" max="8"></label>
+          <p class="small mut" id="dhcpd-pool"></p>
+          <button class="ctl pri" id="dhcpd-apply" data-i18n="c_apply">Apply</button>
+        </fieldset>
+        <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
+        <p class="small mut" data-i18n="dhcpd_note">Uses the static /24 address and management VLAN. Leases last one hour.</p>
+      </div>
+    </section>
+
     <section class="tab" id="tab-wol">
       <div class="card"><h2 data-i18n="wol_title">Wake-on-LAN</h2>
         <p class="small mut" data-i18n="wol_intro">Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.</p>

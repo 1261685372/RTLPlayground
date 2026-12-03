@@ -16,6 +16,13 @@ var LANG = {
         nav_fw: "Firmware",
         nav_wol: "Wake-on-LAN",
         nav_tools: "Tools",
+        nav_dhcp_services: "DHCP Services",
+        "nav_dhcp-server": "DHCP Server",
+        dhcpd_first: "First host octet",
+        dhcpd_count: "Address count",
+        dhcpd_note: "Uses the static /24 address and management VLAN. Leases last one hour.",
+        dhcpd_client_note: "Switch management addressing to Static to enable the DHCP server.",
+        dhcpd_pool_error: "Enter a pool of 1–8 addresses within host octets 1–254.",
         nav_ping: "Ping",
         ping_settings: "Settings",
         ping_type: "Address type",
@@ -794,6 +801,13 @@ var LANG = {
         nav_fw: "固件",
         nav_wol: "网络唤醒",
         nav_tools: "工具",
+        nav_dhcp_services: "DHCP 服务",
+        "nav_dhcp-server": "DHCP 服务器",
+        dhcpd_first: "起始地址末段",
+        dhcpd_count: "地址数量",
+        dhcpd_note: "使用管理 VLAN 和静态 /24 地址，租期为一小时。",
+        dhcpd_client_note: "请将管理接口设为静态地址，再启用 DHCP 服务器。",
+        dhcpd_pool_error: "地址池须包含 1–8 个地址，末段须在 1–254 内。",
         nav_ping: "Ping",
         ping_settings: "设置",
         ping_type: "地址类型",
@@ -2678,6 +2692,7 @@ var CONF_CMDS = [
     /^dhcp\s+snooping\s+(on|off)$/,
     /^dhcp\s+snooping\s+trust(\s+\d)+$/,
     /^dhcp\s+snooping\s+trust\s+none$/,
+    /^dhcpd\s+(on|off|pool\s+\d{1,3}\s+\d)$/,
 ];
 
 function isConfCmd(line) {
@@ -2795,6 +2810,10 @@ var NAV_GROUPS = {
         icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z",
         labelKey: "nav_multicast"
     },
+    dhcp: {
+        icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2",
+        labelKey: "nav_dhcp_services"
+    },
     tools: {
         icon: "M14 3l7 7-3 3-7-7zM3 18l6-6 3 3-6 6H3z",
         labelKey: "nav_tools"
@@ -2858,6 +2877,11 @@ var TABS = [{
         id: "mld",
         icon: "M4 6h16M4 12h12M4 18h8",
         group: "multicast"
+    },
+    {
+        id: "dhcp-server",
+        icon: "M4 5h16v14H4zM8 10h8m-8 4h8",
+        group: "dhcp"
     },
     {
         id: "wol",
@@ -5319,6 +5343,50 @@ function sysLoad() {
     dnsLoad();
 }
 
+function dhcpServerRender() {
+    if (typeof S.info.dhcp_server !== "boolean") return;
+    var first = S.info.dhcp_pool_first, count = S.info.dhcp_pool_count;
+    var prefix = (S.info.ip_address || "").split(".").slice(0, 3).join(".") + ".";
+    var dhcpClient = S.info.ip_source === "dhcp";
+    $("dhcpd-on").checked = S.info.dhcp_server;
+    $("dhcpd-on").disabled = dhcpClient;
+    $("dhcpd-client-note").hidden = !dhcpClient;
+    $("dhcpd-first").value = first;
+    $("dhcpd-count").value = count;
+    $("dhcpd-first").disabled = $("dhcpd-count").disabled = S.info.dhcp_server;
+    $("dhcpd-pool").textContent = prefix + first + " – " + prefix + (first + count - 1);
+    $("dhcpd-controls").disabled = false;
+}
+
+tabHooks["dhcp-server"] = {
+    enter: function() {
+        pollInfo().then(dhcpServerRender).catch(function(error) { toast(error.message, "err"); });
+    }
+};
+
+$("dhcpd-apply").addEventListener("click", function() {
+    var enabled = $("dhcpd-on").checked;
+    var first = $("dhcpd-first").valueAsNumber, count = $("dhcpd-count").valueAsNumber;
+    if (!Number.isInteger(first) || first < 1 || !Number.isInteger(count) ||
+            count < 1 || count > 8 || first + count - 1 > 254) {
+        toast(t("dhcpd_pool_error"), "err");
+        return;
+    }
+    var commands = [];
+    if (S.info.dhcp_server && !enabled) commands.push("dhcpd off");
+    if (first !== S.info.dhcp_pool_first || count !== S.info.dhcp_pool_count)
+        commands.push("dhcpd pool " + first + " " + count);
+    if (!S.info.dhcp_server && enabled) commands.push("dhcpd on");
+    if (!commands.length) return;
+    $("dhcpd-controls").disabled = true;
+    postCmds(commands).catch(function(error) {
+        toast(error.message, "err");
+    }).then(pollInfo).then(dhcpServerRender).catch(function(error) {
+        toast(error.message, "err");
+        $("dhcpd-controls").disabled = false;
+    });
+});
+
 function dhcpSnoopRender() {
     if (typeof S.info.dhcp_snoop !== "boolean") return;
     var container = $("sy-dhcp-trust-ports");
@@ -5710,6 +5778,7 @@ tabHooks.system = {
 };
 
 var CONF_OVERWRITE = [
+    /^dhcpd\s+pool\b/,
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
@@ -5723,7 +5792,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -5866,9 +5935,13 @@ function mergeConf(base, texts) {
             return a.split(" ")[1] - b.split(" ")[1]
         }),
         k = 0;
-    return conf.map(function(c) {
+    var dhcpd = conf.filter(function(c) { return /^dhcpd (pool|on|off)\b/.test(c); });
+    dhcpd.sort(function(a, b) { return Number(!a.startsWith("dhcpd pool ")) - Number(!b.startsWith("dhcpd pool ")); });
+    return conf.filter(function(c) {
+        return !/^dhcpd (pool|on|off)\b/.test(c);
+    }).map(function(c) {
         return /^acl \d{1,2} /.test(c) ? rules[k++] : c
-    });
+    }).concat(dhcpd);
 }
 
 function writeConfig(txt, title, fromLog) {

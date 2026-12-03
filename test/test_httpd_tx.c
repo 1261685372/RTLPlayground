@@ -29,6 +29,8 @@
 #include "rtl837x_flash.h"
 #include "page_impl.h"
 #include "html_data.h"
+#include "dhcp.h"
+#include "dns.h"
 
 /* Private to uip.c, and the client needs them to build segments. */
 #define TCP_FIN 0x01
@@ -151,8 +153,19 @@ void execute_commands(uint8_t *p) { (void)p; exec_calls++; }
 void clear_command_history(void) { }
 static unsigned udp_calls;
 static uint16_t udp_datalen;
-void udp_callbacks(void) { udp_calls++; udp_datalen = uip_datalen(); }
+uint16_t management_vlan, rx_packet_vlan;
+struct dns_state dns_state;
+void udp_callbacks(void)
+{
+	if (dhcpd_conn && uip_udp_conn == dhcpd_conn) {
+		dhcpd_callback();
+		return;
+	}
+	udp_calls++;
+	udp_datalen = uip_datalen();
+}
 void tcpip_output(void) { }
+volatile uint8_t SFR_DATA_24, SFR_DATA_16, SFR_DATA_8, SFR_DATA_0;
 void get_random_32(void) { }
 static uint32_t fake_now;
 void read_reg_timer(uint32_t *tmr) { *tmr = fake_now; }
@@ -920,6 +933,116 @@ static void scenario_udp_shorter_than_its_header(void)
 	      "short UDP: a datagram that ends inside its header is dropped");
 	uip_udp_remove(c);
 	uip_len = 0;
+}
+
+static uint8_t *put_dhcp(uint8_t type, uint8_t client, uint8_t address, uint8_t server)
+{
+	static const uint8_t cookie[] = {0x63, 0x82, 0x53, 0x63};
+	uint8_t *payload = uip_buf + UIP_LLH_LEN + UIP_IPUDPH_LEN;
+	uint8_t *opt = payload + 240;
+
+	put_udp(UIP_IPUDPH_LEN + 300);
+	memset(payload, 0, 300);
+	payload[0] = 1;
+	payload[1] = 1;
+	payload[2] = 6;
+	payload[7] = 42;
+	payload[28] = 2;
+	payload[33] = client;
+	memcpy(payload + 236, cookie, sizeof(cookie));
+	*opt++ = 53;
+	*opt++ = 1;
+	*opt++ = type;
+	if (address) {
+		const uint8_t request[] = {50, 4, 10, 0, 0, address};
+		memcpy(opt, request, sizeof(request));
+		opt += sizeof(request);
+	}
+	if (server) {
+		const uint8_t identifier[] = {54, 4, 10, 0, 0, server};
+		memcpy(opt, identifier, sizeof(identifier));
+		opt += sizeof(identifier);
+	}
+	*opt = 255;
+	UDPH->srcport = hton16(68);
+	UDPH->destport = hton16(67);
+	UDPH->udplen = hton16(UIP_UDPH_LEN + 300);
+	UDPH->destipaddr[0] = UDPH->destipaddr[1] = 0xffff;
+	uip_len = UIP_LLH_LEN + UIP_IPUDPH_LEN + 300;
+	return payload;
+}
+
+static void scenario_dhcp_server(void)
+{
+	uint8_t *p;
+
+	uip_init();
+	uip_hostaddr[0] = hton16(0x0a00); uip_hostaddr[1] = hton16(0x0001);
+	uip_draddr[0] = hton16(0x0a00); uip_draddr[1] = hton16(0x00fe);
+	uip_netmask[0] = 0xffff; uip_netmask[1] = hton16(0xff00);
+	management_vlan = rx_packet_vlan = 7;
+	extern struct dhcp_state dhcp_state;
+	dhcp_state.state = DHCP_START;
+	CHECK(!dhcpd_start() && !dhcpd_conn, "DHCP client mode blocks server startup");
+	dhcp_state.state = DHCP_OFF;
+	CHECK(!dhcpd_set_pool(1, 2) && !dhcpd_set_pool(254, 2) && dhcpd_set_pool(100, 1),
+	      "DHCP pool cannot overlap the switch or gateway");
+	CHECK(dhcpd_start() && !dhcpd_set_pool(110, 1), "DHCP server starts with a fixed pool");
+	dhcp_start();
+	CHECK(dhcp_state.state == DHCP_OFF && dhcpd_conn, "active DHCP server blocks client startup");
+
+	rx_packet_vlan = 8;
+	put_dhcp(1, 1, 0, 0);
+	uip_input();
+	CHECK(!uip_len, "DHCP ignores other VLANs");
+	rx_packet_vlan = 7;
+	put_dhcp(1, 1, 0, 0);
+	UDPH->udplen = hton16(UIP_UDPH_LEN + 299);
+	uip_input();
+	CHECK(!uip_len, "DHCP rejects an inconsistent UDP length");
+	p = put_dhcp(1, 1, 0, 0);
+	p[244] = 255;
+	p[243] = 54;
+	uip_input();
+	CHECK(!uip_len, "DHCP rejects an option extending past the payload");
+	p = put_dhcp(1, 1, 0, 0);
+	uip_input();
+	CHECK(uip_len && p[0] == 2 && p[7] == 42 && p[19] == 100 && p[242] == 2,
+	      "broadcast DISCOVER receives an OFFER with the original transaction ID");
+	put_dhcp(3, 1, 100, 2);
+	uip_input();
+	CHECK(!uip_len, "DHCP ignores a request selecting another server");
+	p = put_dhcp(3, 1, 101, 1);
+	uip_input();
+	CHECK(uip_len && p[242] == 6, "DHCP NAKs a wrong address requested from this server");
+	p = put_dhcp(3, 1, 100, 1);
+	uip_input();
+	CHECK(uip_len && p[242] == 5 && p[19] == 100, "DHCP ACK confirms the offered address");
+	CHECK(!memcmp(p + 255, (uint8_t[]){3, 4, 10, 0, 0, 254}, 6),
+	      "DHCP advertises the configured router");
+	p = put_dhcp(3, 1, 0, 0);
+	memcpy(p + 12, (uint8_t[]){10, 0, 0, 100}, 4);
+	uip_input();
+	CHECK(uip_len && p[242] == 5 && UDPH->destipaddr[1] == hton16(100) &&
+	      dhcpd_conn->ripaddr[1] == 0xffff, "renewal sends one unicast ACK");
+	put_dhcp(1, 2, 0, 0);
+	uip_input();
+	CHECK(!uip_len, "full DHCP pool leaves a second client unanswered");
+	p = put_dhcp(7, 1, 0, 1);
+	memcpy(p + 12, (uint8_t[]){10, 0, 0, 100}, 4);
+	uip_input();
+	p = put_dhcp(1, 2, 0, 0);
+	uip_input();
+	CHECK(uip_len && p[242] == 2, "RELEASE makes the address available again");
+	for (uint8_t second = 0; second < 30; second++)
+		dhcpd_tick();
+	p = put_dhcp(1, 3, 0, 0);
+	uip_input();
+	CHECK(uip_len && p[242] == 2, "unclaimed OFFER expires");
+	dhcpd_stop();
+	put_dhcp(1, 4, 0, 0);
+	uip_input();
+	CHECK(!uip_len, "disabled DHCP server no longer replies");
 }
 
 static void scenario_fragmented_post_header(void)
@@ -1780,6 +1903,7 @@ int main(int argc, char **argv)
 	scenario_login_with_valid_cookie_reuses_its_slot();
 	scenario_login_without_cookie_replaces_least_recently_used();
 	scenario_session_cookie_must_match();
+	scenario_dhcp_server();
 
 	printf("\n%s (%d failure%s)\n",
 	       failures ? "BENCH: FAILURES" : "BENCH: ALL PASS",
