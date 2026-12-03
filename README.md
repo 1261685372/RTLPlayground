@@ -24,7 +24,7 @@ only the following features are provided:
   remark, police or count frames
 - DHCP snooping: DHCP server replies only from trusted ports, and a table of
   the bindings it saw
-- DHCP server for the management VLAN with a configurable pool of up to eight addresses
+- DHCP server with a configurable address range within a /24
 - Detailed information on port packet statistics
 - Configuration saved to flash via the web-interface
 - Firmware updates via the web

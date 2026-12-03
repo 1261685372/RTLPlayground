@@ -94,7 +94,7 @@ struct dhcp_state dhcp_state;
 struct uip_udp_conn *dhcpd_conn;
 struct dhcpd_config dhcpd_config;
 uint8_t dhcpd_option43_len;
-uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_MAX;
+uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_DEFAULT;
 #ifndef RTLP_TEST_REAL_DHCP_SNOOP
 uint8_t dhcp_snoop_on;
 uint16_t dhcp_snoop_trust;

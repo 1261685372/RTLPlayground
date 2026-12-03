@@ -993,8 +993,9 @@ static void scenario_dhcp_server(void)
 	dhcp_state.state = DHCP_START;
 	CHECK(!dhcpd_start() && !dhcpd_conn, "DHCP client mode blocks server startup");
 	dhcp_state.state = DHCP_OFF;
-	CHECK(!dhcpd_set_pool(1, 2) && !dhcpd_set_pool(254, 2) && dhcpd_set_pool(100, 1),
-	      "DHCP pool cannot overlap the switch or gateway");
+	CHECK(!dhcpd_set_pool(1, 1) && !dhcpd_set_pool(254, 1) &&
+	      !dhcpd_set_pool(254, 2) && dhcpd_set_pool(100, 1),
+	      "DHCP pool needs a usable address within the subnet");
 	CHECK(dhcpd_start() && !dhcpd_set_pool(110, 1), "DHCP server starts with a fixed pool");
 	dhcp_start();
 	CHECK(dhcp_state.state == DHCP_OFF && dhcpd_conn, "active DHCP server blocks client startup");
@@ -1098,6 +1099,33 @@ static void scenario_dhcp_settings(void)
 	CHECK(dhcpd_configure((uint8_t *)"0000003c000000000000000000000000000000006401024142") &&
 	      dhcpd_option43_len == 2 && dhcpd_config.option43[1] == 'B',
 	      "DHCP accepts printable ASCII Option 43");
+}
+
+static void scenario_dhcp_full_subnet(void)
+{
+	static const uint8_t settings[] =
+		"0000" "0e10" "00000000" "0a000080" "00000000" "00000000" "01fe" "00";
+	int all_offers = 1;
+
+	CHECK(dhcpd_configure(settings) && dhcpd_start(), "DHCP accepts the full .1 through .254 range");
+	rx_packet_vlan = management_vlan;
+	for (uint16_t address = 2; address <= 254; address++) {
+		if (address == 128)
+			continue;
+		uint8_t *p = put_dhcp(1, (uint8_t)address, 0, 0);
+		uip_input();
+		all_offers &= uip_len && p[242] == 2 && p[19] == address;
+	}
+	CHECK(all_offers, "DHCP offers 252 addresses and skips the server and gateway");
+	put_dhcp(1, 1, 0, 0);
+	uip_input();
+	CHECK(!uip_len, "DHCP does not offer an address after the large pool is full");
+	for (uint8_t second = 0; second < 30; second++)
+		dhcpd_tick();
+	uint8_t *p = put_dhcp(1, 1, 0, 0);
+	uip_input();
+	CHECK(uip_len && p[19] == 2, "expired offers are available again");
+	dhcpd_stop();
 }
 
 static void scenario_fragmented_post_header(void)
@@ -1960,6 +1988,7 @@ int main(int argc, char **argv)
 	scenario_session_cookie_must_match();
 	scenario_dhcp_server();
 	scenario_dhcp_settings();
+	scenario_dhcp_full_subnet();
 
 	printf("\n%s (%d failure%s)\n",
 	       failures ? "BENCH: FAILURES" : "BENCH: ALL PASS",

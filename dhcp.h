@@ -18,7 +18,8 @@ void dhcp_stop(void) __banked;
 // void dhcp_periodic(void) __banked;
 void dhcp_callback(uint16_t lport) __banked;
 
-#define DHCPD_POOL_MAX 8
+#define DHCPD_POOL_MAX 254
+#define DHCPD_POOL_DEFAULT 8
 #define DHCPD_OPTION43_MAX 32
 struct dhcpd_config {
 	uint8_t vlan_hi, vlan_lo;

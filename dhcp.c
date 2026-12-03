@@ -67,11 +67,11 @@ struct dhcpd_lease {
 
 static __xdata struct dhcpd_lease dhcpd_leases[DHCPD_POOL_MAX];
 __xdata struct uip_udp_conn * __xdata dhcpd_conn;
-__xdata uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_MAX;
+__xdata uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_DEFAULT;
 __xdata uint16_t dhcpd_vlan;
 __xdata struct dhcpd_config dhcpd_config = {
 	.lease_hi = 3600 >> 8, .lease_lo = 3600 & 255,
-	.first = 100, .count = DHCPD_POOL_MAX
+	.first = 100, .count = DHCPD_POOL_DEFAULT
 };
 __xdata uint8_t dhcpd_option43_len;
 static __xdata uip_ipaddr_t dhcpd_saved_host;
@@ -481,21 +481,22 @@ static const __xdata uint8_t *dhcpd_gateway(const __xdata struct dhcpd_config *c
 static uint8_t dhcpd_pool_valid(const __xdata struct dhcpd_config *config)
 {
 	static const __xdata uint8_t * __xdata addr, * __xdata router;
-	static __xdata uint8_t last;
+	static __xdata uint8_t reserved;
+	if (!config->first || !config->count || config->count > 255 - config->first)
+		return 0;
+
+	addr = dhcpd_address(config);
+	router = dhcpd_gateway(config);
 	if (dhcpd_has_ip(config->gateway)) {
-		addr = dhcpd_address(config);
 		if (memcmp(addr, config->gateway, 3) || !config->gateway[3] ||
 		    config->gateway[3] == 255 || config->gateway[3] == addr[3])
 			return 0;
 	}
-	addr = dhcpd_address(config);
-	router = dhcpd_gateway(config);
-	last = config->first + config->count - 1;
-
-	return config->count && config->count <= DHCPD_POOL_MAX &&
-		config->first && last >= config->first && last < 255 &&
-		(addr[3] < config->first || addr[3] > last) &&
-		(memcmp(addr, router, 3) || router[3] < config->first || router[3] > last);
+	reserved = (uint8_t)(addr[3] - config->first) < config->count;
+	if (!memcmp(addr, router, 3) && addr[3] != router[3] &&
+	    (uint8_t)(router[3] - config->first) < config->count)
+		reserved++;
+	return config->count > reserved;
 }
 
 static uint8_t dhcpd_hex(uint8_t ch)
@@ -699,6 +700,8 @@ void dhcpd_callback(void) __banked
 	static const __xdata uint8_t * __xdata requested, * __xdata server_id;
 	static __xdata uint16_t remaining;
 	static __xdata uint8_t type, slot, free_slot, has_ciaddr, ended;
+	static __xdata uint8_t server_slot, gateway_slot;
+	static const __xdata uint8_t * __xdata router;
 
 	if (!dhcpd_conn || uip_udp_conn != dhcpd_conn || !uip_newdata() ||
 	    rx_packet_vlan != dhcpd_vlan || uip_datalen() <= sizeof(struct dhcp_pkt))
@@ -752,7 +755,12 @@ void dhcpd_callback(void) __banked
 		return;
 
 	slot = free_slot = DHCPD_POOL_MAX;
+	server_slot = ((const __xdata uint8_t *)dhcpd_host)[3] - dhcpd_pool_first;
+	router = dhcpd_gateway(&dhcpd_config);
+	gateway_slot = memcmp(router, dhcpd_host, 3) ? DHCPD_POOL_MAX : router[3] - dhcpd_pool_first;
 	for (uint8_t i = 0; i < dhcpd_pool_count; i++) {
+		if (i == server_slot || i == gateway_slot)
+			continue;
 		if (!dhcpd_leases[i].remaining) {
 			if (free_slot == DHCPD_POOL_MAX)
 				free_slot = i;

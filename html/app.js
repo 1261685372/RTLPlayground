@@ -28,9 +28,9 @@ var LANG = {
         dhcpd_option_value: "Option 43 value",
         dhcpd_none: "None",
         dhcpd_option_error: "Enter 1–32 bytes of HEX or printable ASCII.",
-        dhcpd_note: "The pool supports up to eight addresses in a /24. Blank gateway and DNS 1 inherit the system settings.",
+        dhcpd_note: "Use any range from .1 through .254 in the /24. The server and gateway addresses are reserved. Blank gateway and DNS 1 inherit the system settings.",
         dhcpd_client_note: "Switch management addressing to Static to enable the DHCP server.",
-        dhcpd_pool_error: "Enter 1–8 consecutive addresses in the server /24 and valid network settings.",
+        dhcpd_pool_error: "Enter a valid address range within the server /24 and check the network settings.",
         nav_cabletest: "Cable diagnostics",
         cable_start: "Run test",
         cable_pair: "Pair",
@@ -838,9 +838,9 @@ var LANG = {
         dhcpd_option_value: "Option 43 值",
         dhcpd_none: "无",
         dhcpd_option_error: "请输入 1–32 字节的十六进制值或可打印 ASCII。",
-        dhcpd_note: "每个 /24 地址池最多 8 个地址。网关和 DNS 1 留空时继承系统配置。",
+        dhcpd_note: "地址池可覆盖 /24 网段的 .1 至 .254，自动跳过服务器和网关地址。网关和 DNS 1 留空时继承系统配置。",
         dhcpd_client_note: "请将管理接口设为静态地址，再启用 DHCP 服务器。",
-        dhcpd_pool_error: "请填写与服务器同一 /24 网段的 1–8 个地址及有效的网络参数。",
+        dhcpd_pool_error: "请填写服务器所在 /24 网段内的有效地址范围和网络参数。",
         nav_cabletest: "铜缆诊断",
         cable_start: "开始测试",
         cable_pair: "线对",
@@ -2742,7 +2742,7 @@ var CONF_CMDS = [
     /^dhcp\s+snooping\s+(on|off)$/,
     /^dhcp\s+snooping\s+trust(\s+\d)+$/,
     /^dhcp\s+snooping\s+trust\s+none$/,
-    /^dhcpd\s+(on|off|pool\s+\d{1,3}\s+\d|settings\s+[0-9a-f]+)$/i,
+    /^dhcpd\s+(on|off|pool\s+\d{1,3}\s+\d{1,3}|settings\s+[0-9a-f]+)$/i,
 ];
 
 function isConfCmd(line) {
@@ -5489,7 +5489,7 @@ $("dhcpd-apply").addEventListener("click", function() {
     if (fields.some(function(ip) { return ip && !okIp(ip); }) || !okIp(first) || !okIp(last) ||
             first.split(".").slice(0, 3).join(".") !== prefix ||
             last.split(".").slice(0, 3).join(".") !== prefix ||
-            start < 1 || end > 254 || end < start || end - start >= 8 ||
+            start < 1 || end > 254 || end < start ||
             !Number.isInteger(lease) || lease < 1 || lease > 65535) {
         toast(t("dhcpd_pool_error"), "err");
         return;
