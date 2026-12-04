@@ -3395,6 +3395,7 @@ function fmtFirmwareVersion(version, buildDate) {
 }
 
 function renderInfo() {
+    var firmwareVersion = fmtFirmwareVersion(S.info.sw_ver, S.info.build_date);
     var m = [
         ["i_host", "hostname"],
         ["i_ip", "ip_address"],
@@ -3414,7 +3415,7 @@ function renderInfo() {
     var row;
     m.forEach(function(r) {
         var v = S.info[r[1]];
-        if (r[1] === "sw_ver") v = fmtFirmwareVersion(v, S.info.build_date);
+        if (r[1] === "sw_ver") v = firmwareVersion;
         if (r[1] === "uptime") v = fmtUptime(v);
         if (v == null || v === "") return;
         if (!row || row.cells.length === 4) row = tb.insertRow();
@@ -3428,7 +3429,7 @@ function renderInfo() {
             localStorage.setItem("rtl_host", S.info.hostname);
         } catch (e) {}
     }
-    if (S.info.sw_ver) $("fver").textContent = "RTLPlayground " + S.info.sw_ver;
+    $("fver").textContent = firmwareVersion ? "RTLPlayground " + firmwareVersion : "";
 }
 
 function pollInfo() {
