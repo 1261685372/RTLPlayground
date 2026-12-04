@@ -413,10 +413,7 @@ var LANG = {
         sy_ip_err: "Invalid IP / netmask / gateway",
         sy_host_err: "Hostname: 1-23 printable characters, no spaces or quotes",
         sy_net_q: "Apply network settings?",
-        sy_net_d: "The management IP changes to {ip}: this page will need to be reopened there.",
-        sy_ip_changed: "IP changed, reconnect at http://{ip}/",
-        sy_dhcp_q: "Switch to DHCP?",
-        sy_dhcp_d: "The switch requests an address via DHCP. You must find its new IP to reconnect.",
+        sy_net_reboot: "Both management IP settings take effect after reboot. Saving also includes any pending changes shown below.",
         sy_sysip_err: "Invalid syslog server IP",
         sy_dns1: "DNS server",
         sy_dns2: "Second DNS",
@@ -906,10 +903,7 @@ var LANG = {
         sy_ip_err: "IP / 子网掩码 / 网关无效",
         sy_host_err: "主机名: 1-23 个可打印字符，不能包含空格或引号",
         sy_net_q: "应用网络设置?",
-        sy_net_d: "管理 IP 将变为 {ip}，需要使用新地址重新打开本页面。",
-        sy_ip_changed: "IP 已更改，请访问 http://{ip}/ 重新连接",
-        sy_dhcp_q: "切换到 DHCP?",
-        sy_dhcp_d: "交换机将通过 DHCP 请求地址。您需要查到新的 IP 才能重新连接。",
+        sy_net_reboot: "两组管理 IP 设置均在重启后生效。保存时会一并写入下方列出的待保存设置。",
         sy_sysip_err: "syslog 服务器 IP 无效",
         sy_dns1: "DNS 服务器",
         sy_dns2: "备用 DNS 服务器",
@@ -3988,7 +3982,9 @@ function okIp(s) {
 }
 
 function sysLoad() {
-    pollInfo().then(function() {
+    var apply = $("sy-apply");
+    apply.disabled = true;
+    var info = pollInfo().then(function() {
         $("sy-ip").value = S.info.ip_address || "";
         $("sy-mask").value = S.info.ip_netmask || "";
         var secondary = S.info.ip2_address && S.info.ip2_address !== "0.0.0.0";
@@ -4003,9 +3999,33 @@ function sysLoad() {
         if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
         if (sl[1]) $("sy-sysport").value = sl[1];
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
+    });
+    Promise.all([info, cfgReload(), dnsLoad()]).then(function(results) {
+        if (results[1] == null) return;
+        loadStartupNetwork(results[1]);
+        $("sy-host").defaultValue = $("sy-host").value;
+        apply.disabled = false;
     }).catch(function() {});
-    cfgReload();
-    dnsLoad();
+}
+
+function loadStartupNetwork(config) {
+    var fields = {hostname: "sy-host", netmask: "sy-mask", gw: "sy-gw"};
+    config.split(/\r?\n/).forEach(function(line) {
+        var words = line.trim().split(/\s+/);
+        var command = words[0], value = words[1];
+        if (Object.hasOwn(fields, command) && value) $(fields[command]).value = value;
+        else if (command === "ip" && (value === "dhcp" || okIp(value || ""))) {
+            $("sy-mode").value = value === "dhcp" ? "dhcp" : "static";
+            if (value !== "dhcp") $("sy-ip").value = value;
+        } else if (command === "ip2" && value) {
+            $("sy-ip2").value = value === "off" ? "" : value;
+            $("sy-mask2").value = value === "off" ? "" : words[2] || "";
+        } else if (command === "dns" && value === "server") {
+            $("sy-dns1").value = words[2] === "0.0.0.0" ? "" : words[2] || "";
+            $("sy-dns2").value = words[3] === "0.0.0.0" ? "" : words[3] || "";
+        }
+    });
+    syModeUi();
 }
 
 var dhcpServerVlans = [];
@@ -4272,45 +4292,32 @@ $("sy-apply").addEventListener("click", function() {
     }
     var cmds = [];
     var hn = $("sy-host").value.trim();
-    if (hn && hn !== S.info.hostname) {
+    if (hn && hn !== $("sy-host").defaultValue) {
         if (!/^[\x21-\x7e]{1,23}$/.test(hn) || /["\\]/.test(hn)) {
             toast(t("sy_host_err"), "err");
             return;
         }
         cmds.push("hostname " + hn);
     }
-    var toDhcp = dhcp && S.info.ip_source !== "dhcp";
-    if (toDhcp) cmds.push("dns server 0.0.0.0\nip dhcp");
-    else if (!dhcp) cmds.push("ip " + ip + "\nnetmask " + mask + "\ngw " + gw + "\ndns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
-    if (!cmds.length) return;
-    var changingIp = !dhcp && ip !== S.info.ip_address;
-    confirmModal(toDhcp ? t("sy_dhcp_q") : t("sy_net_q"), toDhcp ? t("sy_dhcp_d") : changingIp ? t("sy_net_d", {
-        ip: ip
-    }) : "", function() {
-        postCmds(cmds).then(function() {
-            if (changingIp) toast(t("sy_ip_changed", {
-                ip: ip
-            }), "ok");
-            else sysLoad();
-        }).catch(function() {});
-    });
-});
-$("sy-ip2-apply").addEventListener("click", function() {
-    var address = $("sy-ip2").value.trim();
-    var mask = $("sy-mask2").value.trim();
-    if ((address || mask) && (!okIp(address) || !okIp(mask))) {
-        toast(t("sy_ip2_error"), "err");
-        return;
+    var address2 = $("sy-ip2").value.trim();
+    var mask2 = $("sy-mask2").value.trim();
+    if (address2 || mask2) {
+        var first = Number(address2.split(".")[0]);
+        var maskBits = mask2.split(".").map(function(octet) {
+            return Number(octet).toString(2).padStart(8, "0");
+        }).join("");
+        if (!okIp(address2) || first === 0 || first === 127 || first >= 224 ||
+                !okIp(mask2) || !/^1+0*$/.test(maskBits) ||
+                (!dhcp && address2.split(".").map(Number).join(".") === ip.split(".").map(Number).join("."))) {
+            toast(t("sy_ip2_error"), "err");
+            return;
+        }
     }
-    var button = this;
-    button.disabled = true;
-    postCmd(address ? "ip2 " + address + " " + mask : "ip2 off").then(function() {
-        sysLoad();
-    }).catch(function(error) {
-        toast(error.message, "err");
-    }).finally(function() {
-        button.disabled = false;
-    });
+    if (dhcp) cmds.push("ip dhcp");
+    else cmds.push("ip " + ip, "netmask " + mask, "gw " + gw,
+        "dns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
+    cmds.push(address2 ? "ip2 " + address2 + " " + mask2 : "ip2 off");
+    saveRunningConfig(undefined, cmds);
 });
 ["igmp", "mld"].forEach(function(protocol) {
     var input = $(protocol + "-enabled");
@@ -4444,6 +4451,7 @@ function cfgReload() {
         $("cfgedit").value = x;
         cfgBytes();
         cfgParseKnown(x);
+        return x;
     }).catch(function() {});
 }
 
@@ -4747,7 +4755,7 @@ function mergeConf(base, texts) {
     }).concat(dhcpd);
 }
 
-function writeConfig(txt, title, fromLog) {
+function writeConfig(txt, title, fromLog, detail) {
     var info = h("p", {
             class: "small mut"
         }),
@@ -4786,7 +4794,9 @@ function writeConfig(txt, title, fromLog) {
     }
     ed.addEventListener("input", refresh);
     refresh();
-    modal(title, h("div", null, [info, warn, ed]), [h("button", {
+    var content = [info, warn, ed];
+    if (detail) content.unshift(h("p", {class: "small", text: detail}));
+    modal(title, h("div", null, content), [h("button", {
         class: "ctl",
         text: t("c_cancel"),
         onclick: closeModal
@@ -4831,7 +4841,7 @@ function doWriteConfig(txt, fromLog) {
         toast(e.message || String(e), "err")
     });
 }
-function saveRunningConfig(mac) {
+function saveRunningConfig(mac, networkCommands) {
     toast(t("cw_collect"));
     Promise.all([
         getText("/config"),
@@ -4843,7 +4853,9 @@ function saveRunningConfig(mac) {
         var merged = mergeConf(cur, [r[1].replace(/\0[\s\S]*$/, "")]);
         if (mac === "") merged = merged.filter(function(line) { return !/^mac\b/.test(line); });
         else if (mac) merged = mergeConf(merged, ["mac " + mac]);
-        writeConfig(merged.join("\n"), t("cw_save_title"), true);
+        if (networkCommands) merged = mergeConf(merged, networkCommands);
+        writeConfig(merged.join("\n"), t(networkCommands ? "sy_net_q" : "cw_save_title"), true,
+            networkCommands ? t("sy_net_reboot") : "");
     }).catch(function(e) {
         toast(e.message || String(e), "err")
     });
