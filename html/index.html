@@ -98,10 +98,19 @@ section.tab.act{display:block}
 .card h2 .hint{font-weight:400;font-size:12px;color:var(--fg2);margin-left:8px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
 .grid2 .card{margin-bottom:0}
-#lagwrap {grid-template-columns:repeat(2, minmax(0, 1fr))}
+#lagwrap,#sfp-cards {grid-template-columns:repeat(2, minmax(0, 1fr))}
 @media (max-width:930px) {
-  #lagwrap {grid-template-columns:1fr}
+  #lagwrap,#sfp-cards {grid-template-columns:1fr}
 }
+#sfp-refresh{margin-bottom:12px}
+#sfp-status:empty{display:none}
+#sfp-cards .card{min-width:0;container-type:inline-size}
+.sfp-fields{display:grid;grid-template-columns:1fr;margin:0}
+.sfp-fields div{display:grid;grid-template-columns:minmax(100px, 38%) minmax(0, 1fr);border-bottom:1px solid var(--bd)}
+.sfp-fields dt,.sfp-fields dd{padding:6px 8px;overflow-wrap:anywhere}
+.sfp-fields dt{color:var(--fg2)}
+.sfp-fields dd{margin:0}
+@container (min-width:510px){.sfp-fields{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}}
 table.t{width:100%;border-collapse:collapse;font-size:13px}
 table.t th{
   text-align:left;font-weight:600;color:var(--fg2);font-size:12px;
@@ -733,6 +742,11 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <th scope="col" data-i18n="cable_distance">Estimated fault distance</th>
         </tr></thead><tbody id="cable-pairs"></tbody></table>
       </div>
+    </section>
+    <section class="tab" id="tab-sfp">
+      <button class="ctl" id="sfp-refresh" data-i18n="c_refresh">Refresh</button>
+      <p class="small mut" id="sfp-status" role="status"></p>
+      <div id="sfp-cards" class="grid2"></div>
     </section>
     <section class="tab" id="tab-ping">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>

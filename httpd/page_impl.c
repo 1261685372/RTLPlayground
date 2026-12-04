@@ -199,6 +199,35 @@ void sfp_send_data(uint8_t slot, uint8_t reg, uint8_t len)
 		byte_to_html(sfp_buf[i]);
 }
 
+void send_sfp_modules(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	char_to_html('{');
+	__bit first = true;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (port_to_sds_usage(port) != SDS_SFP)
+			continue;
+		uint8_t slot = port_to_sds(port);
+		if (sfp_pins_last & (1 << (slot << 2)))
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		char_to_html('"');
+		itoa_html(machine.log_to_phys_port[port]);
+		str_code_to_html("\":\"");
+		// Serialize the SFF-8472 A0h identification block in I2C-sized chunks.
+		for (uint8_t offset = 0; offset < 96; offset += 16) {
+			if (!sfp_read_block(slot, offset, 16))
+				break;
+			for (uint8_t i = 0; i < 16; i++)
+				byte_to_html(sfp_buf[i]);
+		}
+		char_to_html('"');
+	}
+	char_to_html('}');
+}
+
 
 void send_basic_info(void)
 {

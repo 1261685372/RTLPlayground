@@ -1036,6 +1036,8 @@ newdata:
 			dbg_string("Not file entry\n");
 			if (!strcmp(q, "/ports.json")) {
 				send_ports();
+			} else if (!strcmp(q, "/sfp.json")) {
+				send_sfp_modules();
 			} else if (!strcmp(q, "/traffic.json")) {
 				send_traffic();
 			} else if (!strcmp(q, "/information.json")) {

@@ -32,6 +32,7 @@ var LANG = {
         dhcpd_client_note: "Switch management addressing to Static to enable the DHCP server.",
         dhcpd_pool_error: "Enter a valid address range within the server /24 and check the network settings.",
         nav_cabletest: "Cable diagnostics",
+        nav_sfp: "SFP module information",
         cable_start: "Run test",
         cable_pair: "Pair",
         cable_distance: "Estimated fault distance",
@@ -838,6 +839,7 @@ var LANG = {
         dhcpd_client_note: "请将管理接口设为静态地址，再启用 DHCP 服务器。",
         dhcpd_pool_error: "请填写服务器所在 /24 网段内的有效地址范围和网络参数。",
         nav_cabletest: "铜缆诊断",
+        nav_sfp: "SFP模块信息",
         cable_start: "开始测试",
         cable_pair: "线对",
         cable_distance: "故障距离估算",
@@ -2950,6 +2952,11 @@ var TABS = [{
         group: "tools"
     },
     {
+        id: "sfp",
+        icon: "M4 6h16v12H4zM8 6v4h8V6m-8 8h2m4 0h2",
+        group: "tools"
+    },
+    {
         id: "system",
         icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18"
     },
@@ -3277,6 +3284,35 @@ function dBm(mw) {
     return 10 * Math.log10(Math.max(mw, 1e-4))
 }
 
+function hasSfpWord(value) {
+    return /^0x[0-9a-f]{4}$/i.test(value);
+}
+
+function sfpDiagnosticRows(p) {
+    var rows = [];
+    var ext = p.sfp_options & 0x40;
+    var hasState = ext && /^0x[0-9a-f]{2}$/i.test(p.sfp_state);
+    if (ext) {
+        var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
+        var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
+        if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
+        if (hasSfpWord(p.sfp_vcc)) rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
+        if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
+        if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
+        if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
+        if (hasState) rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
+        if (hasState) rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
+    }
+    var losPin = (p.sfp_los != null) ? !!Number(p.sfp_los) : null;
+    var losMod = hasState ? !!(Number(p.sfp_state) & 0x2) : null;
+    if (losPin != null || losMod != null) {
+        var v = (losMod != null && losPin != null && losMod !== losPin) ?
+            ("pin=" + losPin + " mod=" + losMod + " !") : t((losMod != null ? losMod : losPin) ? "c_yes" : "c_no");
+        rows.push([t("p_rxlos"), v]);
+    }
+    return rows;
+}
+
 function portRows(p) {
     var rows = [
         [t("c_port"), String(p.port)],
@@ -3290,25 +3326,7 @@ function portRows(p) {
     rows.push([t("st_rxb"), p.rxB == null ? "-" : counterText(p.rxB) + " " + t("p_pkts")]);
     if (p.isSFP) {
         if (p.sfp_vendor) rows.push([t("p_module"), [p.sfp_vendor, p.sfp_model, p.sfp_serial].filter(Boolean).join(" / ")]);
-        var ext = p.sfp_options & 0x40;
-        if (ext) {
-            var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
-            var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
-            rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
-            rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
-            rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
-            rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
-            rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
-            rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
-            rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
-        }
-        var losPin = (p.sfp_los != null) ? !!Number(p.sfp_los) : null;
-        var losMod = ext ? !!(Number(p.sfp_state) & 0x2) : null;
-        if (losPin != null || losMod != null) {
-            var v = (losMod != null && losPin != null && losMod !== losPin) ?
-                ("pin=" + losPin + " mod=" + losMod + " !") : t((losMod != null ? losMod : losPin) ? "c_yes" : "c_no");
-            rows.push([t("p_rxlos"), v]);
-        }
+        rows.push(...sfpDiagnosticRows(p));
     } else if (p.adv) {
         rows.push([t("p_adv"), p.adv.join(", ").replaceAll("-HD"," " + t("c_half")).replaceAll("-FD"," " + t("c_full")) || "-"]);
     }
@@ -6761,6 +6779,20 @@ tabHooks.cabletest = {
         ++cableGeneration;
     }
 };
+
+function loadSfpPage() {
+    var refresh = $("sfp-refresh");
+    refresh.disabled = true;
+    return import("/sfp.js").then(function(page) {
+        if (curTab === "sfp") return page.refresh();
+    }).catch(function() {
+        if (curTab === "sfp") $("sfp-status").textContent = t("t_failed", {c: t("nav_sfp")});
+    }).finally(function() {
+        refresh.disabled = false;
+    });
+}
+$("sfp-refresh").addEventListener("click", loadSfpPage);
+tabHooks.sfp = {enter: loadSfpPage};
 
 window.addEventListener("hashchange", function() {
     var id = location.hash.slice(1);
