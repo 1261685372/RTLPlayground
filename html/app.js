@@ -368,6 +368,13 @@ var LANG = {
         sy_mode: "Addressing",
         sy_static: "Static",
         sy_dhcp_t: "Request address via DHCP",
+        sy_mac_title: "MAC address settings",
+        sy_mac_current: "Current MAC",
+        sy_mac_mode: "Startup mode",
+        sy_mac_custom: "Custom",
+        sy_mac_save: "Save to flash",
+        sy_mac_note: "Takes effect after reboot. Auto uses the factory MAC if available, or derives one from the chip ID.",
+        sy_mac_error: "Enter a unicast MAC address with a nonzero prefix (first three bytes).",
         sy_services: "Services",
         nav_multicast: "Multicast",
         mld_note: "MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.",
@@ -1174,6 +1181,13 @@ var LANG = {
         sy_mode: "地址分配",
         sy_static: "静态",
         sy_dhcp_t: "通过 DHCP 获取地址",
+        sy_mac_title: "MAC 地址设置",
+        sy_mac_current: "当前 MAC",
+        sy_mac_mode: "启动模式",
+        sy_mac_custom: "自定义",
+        sy_mac_save: "保存到 Flash",
+        sy_mac_note: "重启后生效。自动模式优先使用原厂 MAC，否则根据芯片标识生成。",
+        sy_mac_error: "请输入有效的单播 MAC，且前三个字节不能全为零。",
         sy_services: "服务",
         nav_multicast: "组播",
         mld_note: "MLDv1 使用硬件侦听。MLDv2 报告和未知 IPv6 组播流量按 VLAN 泛洪。",
@@ -2679,6 +2693,7 @@ function getText(p) {
 }
 
 var CONF_CMDS = [
+    /^mac\s+[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}$/i,
     /^ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^ip\s+dhcp$/,
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
@@ -5498,6 +5513,7 @@ function sysLoad() {
         $("sy-mask").value = S.info.ip_netmask || "";
         $("sy-gw").value = S.info.ip_gateway || "";
         $("sy-host").value = S.info.hostname || "";
+        $("sy-mac-current").textContent = S.info.mac_address || "–";
         $("sy-mode").value = S.info.ip_source === "dhcp" ? "dhcp" : "static";
         syModeUi();
         var sl = (S.info.syslog_server || "").split(":");
@@ -5711,14 +5727,43 @@ function dnsLoad() {
     }).catch(function() {});
 }
 
+function managementMac(value) {
+    if (!/^[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}$/i.test(value)) return "";
+    var normalized = value.toLowerCase().replace(/-/g, ":");
+    // Match the firmware's management MAC validation.
+    if ((parseInt(normalized.slice(0, 2), 16) & 1) || normalized.startsWith("00:00:00:")) return "";
+    return normalized;
+}
+
+function managementMacUi() {
+    $("sy-mac-row").hidden = $("sy-mac-mode").value !== "custom";
+}
+$("sy-mac-mode").addEventListener("change", managementMacUi);
+$("sy-mac-save").addEventListener("click", function() {
+    var custom = $("sy-mac-mode").value === "custom";
+    var mac = custom ? managementMac($("sy-mac").value.trim()) : "";
+    if (custom && !mac) {
+        toast(t("sy_mac_error"), "err");
+        return;
+    }
+    saveRunningConfig(mac);
+});
+
 function cfgParseKnown(txt) {
     var syslog = false;
+    var mac = "";
     txt.split(/\r?\n/).forEach(function(l) {
         l = l.trim();
         if (/^syslog on$/.test(l)) syslog = true;
         if (/^syslog off$/.test(l)) syslog = false;
+        var match = /^mac\s+(\S+)$/.exec(l);
+        if (match) mac = managementMac(match[1]) || mac;
     });
     $("sy-syslog").checked = syslog;
+    $("sy-mac-mode").value = mac ? "custom" : "auto";
+    $("sy-mac").value = mac;
+    managementMacUi();
+    $("sy-mac-mode").disabled = $("sy-mac-save").disabled = false;
 }
 function syModeUi() {
     var dhcp = $("sy-mode").value === "dhcp";
@@ -6036,7 +6081,7 @@ tabHooks.system = {
 
 var CONF_OVERWRITE = [
     /^dhcpd\s+pool\b/, /^dhcpd\s+settings\b/,
-    /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
+    /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/, /^mac\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
@@ -6286,7 +6331,7 @@ function doWriteConfig(txt, fromLog) {
         toast(e.message || String(e), "err")
     });
 }
-$("saveBtn").addEventListener("click", function() {
+function saveRunningConfig(mac) {
     toast(t("cw_collect"));
     Promise.all([
         getText("/config"),
@@ -6296,11 +6341,14 @@ $("saveBtn").addEventListener("click", function() {
             return l.trim().replace(/\s+/g, " ")
         }).filter(Boolean);
         var merged = mergeConf(cur, [r[1].replace(/\0[\s\S]*$/, "")]);
+        if (mac === "") merged = merged.filter(function(line) { return !/^mac\b/.test(line); });
+        else if (mac) merged = mergeConf(merged, ["mac " + mac]);
         writeConfig(merged.join("\n"), t("cw_save_title"), true);
     }).catch(function(e) {
         toast(e.message || String(e), "err")
     });
-});
+}
+$("saveBtn").addEventListener("click", function() { saveRunningConfig(); });
 
 var fwBuf = null,
     fwOther = false;
