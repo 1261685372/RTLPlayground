@@ -765,6 +765,15 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       <p class="small mut" id="sfp-status" role="status"></p>
       <div id="sfp-cards" class="grid2"></div>
     </section>
+    <section class="tab" id="tab-led">
+      <div class="card">
+        <label class="row" style="width:fit-content"><span id="led-panel-label">All panel LEDs</span>
+          <span class="switch"><input type="checkbox" id="led-panel" disabled><i></i></span></label>
+        <label class="row" style="width:fit-content"><span id="led-ports-label">All port LEDs</span>
+          <span class="switch"><input type="checkbox" id="led-ports" disabled><i></i></span></label>
+        <p class="small mut" id="led-note"></p>
+      </div>
+    </section>
     <section class="tab" id="tab-ping">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
         <form id="ping-form">

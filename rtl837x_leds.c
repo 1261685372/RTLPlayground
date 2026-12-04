@@ -24,6 +24,40 @@ extern __code const struct machine machine;
 
 extern __xdata uint8_t sfr_data[4];
 
+__xdata uint8_t leds_disabled;
+static __xdata uint8_t led_pad_defaults[4];
+
+void leds_control_init(void) __banked
+{
+	reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
+	for (uint8_t i = 0; i < 4; i++)
+		led_pad_defaults[i] = sfr_data[i];
+}
+
+void leds_control(uint8_t group, bool enabled) __banked __reentrant
+{
+	if (enabled)
+		leds_disabled &= ~group;
+	else
+		leds_disabled |= group;
+
+	reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
+	// Bits 0–29 gate individual pads. Leave the global enable and reserved bits alone.
+	sfr_data[0] &= 0xc0;
+	sfr_data[1] = sfr_data[2] = sfr_data[3] = 0;
+	if (!(leds_disabled & LED_CONTROL_PANEL)) {
+		// Pad 28 is the dedicated system LED. Other pads drive port LEDs.
+		sfr_data[0] |= led_pad_defaults[0] & 0x10;
+		if (!(leds_disabled & LED_CONTROL_PORTS)) {
+			sfr_data[0] |= led_pad_defaults[0] & 0x2f;
+			sfr_data[1] = led_pad_defaults[1];
+			sfr_data[2] = led_pad_defaults[2];
+			sfr_data[3] = led_pad_defaults[3];
+		}
+	}
+	reg_write_m(RTL837X_REG_LED_GLB_IO_EN);
+}
+
 
 void leds_setup(void) __banked
 {

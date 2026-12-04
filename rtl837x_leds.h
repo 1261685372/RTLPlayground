@@ -22,7 +22,13 @@
 #define LEDS_TWO_PAIR_2G5	0x80000
 
 #include <stdint.h>
+#include <stdbool.h>
+#define LED_CONTROL_PANEL 1
+#define LED_CONTROL_PORTS 2
+extern __xdata uint8_t leds_disabled;
 void leds_dump(void) __banked;
 void leds_setup(void) __banked;
+void leds_control_init(void) __banked;
+void leds_control(uint8_t group, bool enabled) __banked __reentrant;
 
 #endif

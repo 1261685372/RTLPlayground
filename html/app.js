@@ -33,6 +33,7 @@ var LANG = {
         dhcpd_pool_error: "Enter a valid address range within the server /24 and check the network settings.",
         nav_cabletest: "Cable diagnostics",
         nav_sfp: "SFP module information",
+        nav_led: "LED settings",
         cable_start: "Run test",
         cable_pair: "Pair",
         cable_distance: "Estimated fault distance",
@@ -847,6 +848,7 @@ var LANG = {
         dhcpd_pool_error: "请填写服务器所在 /24 网段内的有效地址范围和网络参数。",
         nav_cabletest: "铜缆诊断",
         nav_sfp: "SFP模块信息",
+        nav_led: "LED设置",
         cable_start: "开始测试",
         cable_pair: "线对",
         cable_distance: "故障距离估算",
@@ -2693,6 +2695,7 @@ function getText(p) {
 }
 
 var CONF_CMDS = [
+    /^led (panel|ports) (on|off)$/,
     /^mac\s+[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}$/i,
     /^ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^ip\s+dhcp$/,
@@ -2969,6 +2972,11 @@ var TABS = [{
     {
         id: "sfp",
         icon: "M4 6h16v12H4zM8 6v4h8V6m-8 8h2m4 0h2",
+        group: "tools"
+    },
+    {
+        id: "led",
+        icon: "M9 18h6m-5 3h4M8 14a6 6 0 118 0l-1 1v1H9v-1z",
         group: "tools"
     },
     {
@@ -6094,7 +6102,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(led (?:panel|ports))\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -6841,6 +6849,12 @@ function loadSfpPage() {
 }
 $("sfp-refresh").addEventListener("click", loadSfpPage);
 tabHooks.sfp = {enter: loadSfpPage};
+
+tabHooks.led = {enter: function() {
+    import("/led.js").then(function(page) {
+        if (curTab === "led") page.refresh();
+    }).catch(function() { toast(t("t_failed", {c: t("nav_led")}), "err"); });
+}};
 
 window.addEventListener("hashchange", function() {
     var id = location.hash.slice(1);

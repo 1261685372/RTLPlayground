@@ -808,6 +808,22 @@ err:
 	cmd_error("laghash <1-4> [smac|dmac|sip|dip|sport|dport]\n");
 }
 
+static void parse_led(void)
+{
+	if (cmd_words_len == 1) {
+		print_string(leds_disabled & LED_CONTROL_PANEL ? "panel off\n" : "panel on\n");
+		print_string(leds_disabled & LED_CONTROL_PORTS ? "ports off\n" : "ports on\n");
+		return;
+	}
+	if (cmd_words_len == 3 && (cmd_compare(1, "panel") || cmd_compare(1, "ports"))
+	    && (cmd_compare(2, "on") || cmd_compare(2, "off"))) {
+		leds_control(cmd_compare(1, "panel") ? LED_CONTROL_PANEL : LED_CONTROL_PORTS,
+			     cmd_compare(2, "on"));
+		return;
+	}
+	cmd_error("led [panel|ports on|off]\n");
+}
+
 
 void parse_acl(void)
 {
@@ -2516,6 +2532,8 @@ void cmd_parser(void) __banked
 			print_gpio_status();
 		} else if (cmd_compare(0, "leds")) {
 			leds_dump();
+		} else if (cmd_compare(0, "led")) {
+			parse_led();
 		} else if (cmd_compare(0, "regget")) {
 			parse_regget();
 		} else if (cmd_compare(0, "regset")) {
@@ -2579,7 +2597,8 @@ void cmd_parser(void) __banked
 		}
 
 
-		if (save_cmd && cmd_words_len && err_status == ERR_OK) {
+		if (save_cmd && cmd_words_len && err_status == ERR_OK &&
+		    !(cmd_words_len == 1 && cmd_compare(0, "led"))) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];
 			do {

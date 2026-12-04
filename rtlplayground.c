@@ -1836,6 +1836,7 @@ void main(void)
 
 	early_boot_handle_button();
 
+	leds_control_init();
 	execute_config();
 	// After the config so the entry lands in the final management VLAN
 	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
