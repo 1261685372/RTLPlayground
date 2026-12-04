@@ -73,6 +73,7 @@ The following devices have been tested and are fully working:
 | Steamemo | IG204-V1        | No      | [PB-2131](devices/PB-2131.md)                                               |       | 4 + 2 |
 | TP-Link  | TL-SG108S-M2    | No      | [2000000873](devices/2000000873.md)                                                   | 2M    | 8 + 0 |
 | TRENDnet | TEG-S562        | No      | [270-NB1-MS206B004A1_REV.A1](devices/270-NB1-MS206B004A1_REV.A1.md)                   | 2M    | 4 + 2 |
+| UGREEN   | CM753           | No      | [CM753-35048 A1](devices/UGREEN-CM753.md)                                               | 3 × 2 MiB | 5 + 1 |
 | Vimin    | S250402-N       | No      | [SR-S25G2206F-N-V1.2](devices/SR-S25G2206F-N-V1.2.md)                                 | 2M    | 4 + 2 |
 | Xiaomi   | SW-106T-A       | No      | [MD09HT V30](devices/MD09HT_V30.md)                                                  | 1M    | 4 + 2 |
 | XikeStor | SKS3200-4E2X    | Yes     | [PCB-SWTG024AS-V2.1.0_19023](devices/PCB-SWTG024AS-V2.1.0_19023.md)                   | 2M    | 4 + 2 |
