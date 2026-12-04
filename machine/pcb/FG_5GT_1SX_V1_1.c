@@ -7,9 +7,9 @@ __code const struct machine machine = {
 	.log_to_phys_port = {NOP, NOP, NOP, 5, 1, 2, 3, 4, 6},
 	// Port 5 is handled by the external RTL8221B.
 	.sds_settings[0] = EPHY_RTL8221B(PHY_ADDR_RTL8221B_DEFAULT, GPIO_NA),
-	// Port 6 is the SFP+ cage. GPIO assignments follow the 5+1 reference.
+	// Port 6 is the SFP+ cage. Use the FG-series SDS1 module detect pin.
 	.sds_settings[1].usage = SDS_SFP,
-	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO30_ACL_BIT3_EN,
+	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
 	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO37,
 	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
 	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS(GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1),

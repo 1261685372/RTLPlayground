@@ -14,10 +14,9 @@ make MACHINE=RUIYING_RY_5GT_1SX CI=1
 ```
 
 The profile uses the common RTL8372 5+1 topology. SDS0 serves the fifth
-RJ45 port via the RTL8221B, and SDS1 serves the SFP+ cage. SFP module detect
-(GPIO30), LOS (GPIO37), I²C (GPIO39/40), the PHY address and the LED
-configuration follow the reference design and await hardware verification.
-Flash reads use single I/O.
+RJ45 port via the RTL8221B, and SDS1 serves the SFP+ cage. The SFP+
+module detect signal is active-low on GPIO38. The profile uses GPIO37
+for LOS and GPIO39/40 for I²C. Flash reads use single I/O.
 
 The build produces a 512 KiB SPI image for the first `0x80000` bytes of
 Flash. Keep the complete factory image for recovery.
