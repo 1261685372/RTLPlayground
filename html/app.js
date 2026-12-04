@@ -3385,6 +3385,15 @@ function fmtUptime(hex) {
     }) : t3;
 }
 
+function fmtFirmwareVersion(version, buildDate) {
+    if (!version) return version;
+    var cleanVersion = version.replace(/-dirty$/, "");
+    var date = /^(\d{4})-(\d{2})-(\d{2})(?:\s|$)/.exec(buildDate);
+    if (!date) return cleanVersion;
+    var compactDate = date[1] + date[2] + date[3];
+    return cleanVersion.replace(/-([a-f0-9]{4,})$/, "-" + compactDate + "-$1");
+}
+
 function renderInfo() {
     var m = [
         ["i_host", "hostname"],
@@ -3405,6 +3414,7 @@ function renderInfo() {
     var row;
     m.forEach(function(r) {
         var v = S.info[r[1]];
+        if (r[1] === "sw_ver") v = fmtFirmwareVersion(v, S.info.build_date);
         if (r[1] === "uptime") v = fmtUptime(v);
         if (v == null || v === "") return;
         if (!row || row.cells.length === 4) row = tb.insertRow();
