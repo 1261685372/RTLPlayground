@@ -7,8 +7,9 @@ __code const struct machine machine = {
 	.sds_settings[0] = EPHY_RTL8224(GPIO_NA),
 	// Front-panel port 9
 	.sds_settings[1].usage = SDS_SFP,
-	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO30_ACL_BIT3_EN,
-	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO37,
+	// GPIO38 is low with the module inserted on the Lianguo board in issue #5.
+	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
+	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
 	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
 	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS(GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1),
 	.reset_pin = GPIO_NA,
