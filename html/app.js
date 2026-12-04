@@ -366,6 +366,10 @@ var LANG = {
         sc_err: "Storm limit must be 1-1048575 pps or 1-10000000 kbit/s",
         sc_note: "Frames of a type above its limit are dropped where they enter the switch.",
         sy_network: "Network",
+        sy_ip2_title: "Secondary IPv4 address",
+        sy_ip2_address: "Second IP address",
+        sy_ip2_mask: "Second netmask",
+        sy_ip2_error: "Enter a valid secondary IPv4 address and subnet mask.",
         sy_mode: "Addressing",
         sy_static: "Static",
         sy_dhcp_t: "Request address via DHCP",
@@ -728,6 +732,10 @@ var LANG = {
         bw_in_err: "入力制限は 0.016〜10000 Mbit/s の範囲で指定してください",
         bw_out_err: "出力制限は 0.016〜10000 Mbit/s の範囲で指定してください",
         sy_network: "ネットワーク",
+        sy_ip2_title: "補助 IPv4 アドレス",
+        sy_ip2_address: "第2 IP アドレス",
+        sy_ip2_mask: "第2サブネットマスク",
+        sy_ip2_error: "有効な補助 IPv4 アドレスとサブネットマスクを入力してください。",
         sy_mode: "アドレス設定",
         sy_static: "静的",
         sy_dhcp_t: "DHCP でアドレスを取得",
@@ -1180,6 +1188,10 @@ var LANG = {
         sc_err: "风暴控制阈值必须为 1-1048575 pps 或  1-10000000 kbit/s",
         sc_note: "超过对应类型限值的数据帧会在进入交换机时被丢弃。",
         sy_network: "网络",
+        sy_ip2_title: "第二 IPv4 地址",
+        sy_ip2_address: "第二 IP 地址",
+        sy_ip2_mask: "第二子网掩码",
+        sy_ip2_error: "请输入有效的第二 IPv4 地址和子网掩码。",
         sy_mode: "地址分配",
         sy_static: "静态",
         sy_dhcp_t: "通过 DHCP 获取地址",
@@ -1541,6 +1553,10 @@ var LANG = {
         bw_in_err: "El límite de entrada debe estar entre 0.016 y 10000 Mbit/s",
         bw_out_err: "El límite de salida debe estar entre 0.016 y 10000 Mbit/s",
         sy_network: "Red",
+        sy_ip2_title: "Dirección IPv4 secundaria",
+        sy_ip2_address: "Segunda dirección IP",
+        sy_ip2_mask: "Segunda máscara de red",
+        sy_ip2_error: "Introduce una dirección IPv4 secundaria y una máscara válidas.",
         sy_mode: "Direccionamiento",
         sy_static: "Estática",
         sy_dhcp_t: "Solicitar dirección mediante DHCP",
@@ -2007,6 +2023,10 @@ var LANG = {
         sc_err: " La limite de tempête doit être comprise entre 1 à 1048575 pps ou 1 à 10000000 kbit/s",
         sc_note: "Les trames de chacun des types ci-dessus dépassant les limites sont abandonnées lorsqu'elles arrivent sur le communtateur.",
         sy_network: "Réseau",
+        sy_ip2_title: "Adresse IPv4 secondaire",
+        sy_ip2_address: "Deuxième adresse IP",
+        sy_ip2_mask: "Deuxième masque réseau",
+        sy_ip2_error: "Saisissez une adresse IPv4 secondaire et un masque valides.",
         sy_mode: "Adressage",
         sy_static: "Statique",
         sy_dhcp_t: "Aquérir l'adresse via le protocole DHCP",
@@ -2415,6 +2435,10 @@ var LANG = {
         sc_err: "Grenzwert muss 1-1048575 pps oder 1-10000000 kbit/s betragen",
         sc_note: "Pakete einer Verkehrsart über ihrem Grenzwert werden beim Eintritt in den Switch verworfen.",
         sy_network: "Netzwerk",
+        sy_ip2_title: "Zweite IPv4-Adresse",
+        sy_ip2_address: "Zweite IP-Adresse",
+        sy_ip2_mask: "Zweite Netzmaske",
+        sy_ip2_error: "Gib eine gültige zweite IPv4-Adresse und Netzmaske ein.",
         sy_mode: "Adressvergabe",
         sy_static: "Statisch",
         sy_dhcp_t: "Adresse per DHCP beziehen",
@@ -2699,6 +2723,7 @@ var CONF_CMDS = [
     /^mac\s+[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}$/i,
     /^ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^ip\s+dhcp$/,
+    /^ip2\s+(off|(\d{1,3}\.){3}\d{1,3}\s+(\d{1,3}\.){3}\d{1,3})$/,
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^netmask\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+(on|off)$/,
@@ -5530,6 +5555,9 @@ function sysLoad() {
     pollInfo().then(function() {
         $("sy-ip").value = S.info.ip_address || "";
         $("sy-mask").value = S.info.ip_netmask || "";
+        var secondary = S.info.ip2_address && S.info.ip2_address !== "0.0.0.0";
+        $("sy-ip2").value = secondary ? S.info.ip2_address : "";
+        $("sy-mask2").value = secondary ? S.info.ip2_netmask : "";
         $("sy-gw").value = S.info.ip_gateway || "";
         $("sy-host").value = S.info.hostname || "";
         $("sy-mac-current").textContent = S.info.mac_address || "–";
@@ -5831,6 +5859,23 @@ $("sy-apply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
+$("sy-ip2-apply").addEventListener("click", function() {
+    var address = $("sy-ip2").value.trim();
+    var mask = $("sy-mask2").value.trim();
+    if ((address || mask) && (!okIp(address) || !okIp(mask))) {
+        toast(t("sy_ip2_error"), "err");
+        return;
+    }
+    var button = this;
+    button.disabled = true;
+    postCmd(address ? "ip2 " + address + " " + mask : "ip2 off").then(function() {
+        sysLoad();
+    }).catch(function(error) {
+        toast(error.message, "err");
+    }).finally(function() {
+        button.disabled = false;
+    });
+});
 ["igmp", "mld"].forEach(function(protocol) {
     var input = $(protocol + "-enabled");
     var apply = $(protocol + "-apply");
@@ -6100,7 +6145,7 @@ tabHooks.system = {
 
 var CONF_OVERWRITE = [
     /^dhcpd\s+pool\b/, /^dhcpd\s+settings\b/,
-    /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/, /^mac\b/,
+    /^ip\b/, /^ip2\b/, /^gw\b/, /^netmask\b/, /^hostname\b/, /^mac\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
