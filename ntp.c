@@ -205,7 +205,7 @@ void ntp_init(void) __banked
 		ntp_state.server[ntp_mon] = ntp_default_server[ntp_mon];
 	ntp_state.enabled = 0;
 	ntp_state.interval = 60;
-	ntp_state.offset = 0;
+	ntp_state.offset = 8 * 60;
 	ntp_state.dst = NTP_DST_OFF;
 	ntp_state.phase = NTP_IDLE;
 	ntp_state.synced = 0;

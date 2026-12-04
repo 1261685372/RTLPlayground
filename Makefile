@@ -48,6 +48,7 @@ MACHINE_REGISTRY = machine/machines.json
 ifeq ($(GENERIC_PCB_BUILD),1)
 	MACHINE_SRC = machine/pcb/$(PCB).c
 	FRIENDLY_NAME = GENERIC_PCB
+	DEFAULT_HOSTNAME = RTLPlayground
 	MACHINE_PCB_NAME = $(PCB)
 	MACHINE_LINK_TARGET := $(shell readlink $(MACHINE_SRC) 2>/dev/null)
 	ifneq ($(MACHINE_LINK_TARGET),)
@@ -57,6 +58,16 @@ else ifneq ($(strip $(MACHINE)),)
 	MACHINE_DESCRIPTOR = $(MACHINE_REGISTRY)
 	ifneq ($(wildcard $(MACHINE_DESCRIPTOR)),)
 	FRIENDLY_NAME := $(shell jq -er --arg machine "$(MACHINE)" '[.[] | select(.machine == $$machine)] | if length == 0 then error("MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR)") elif length == 1 then .[0].friendly_name else error("expected exactly one machine entry") end' $(MACHINE_DESCRIPTOR))
+	DEFAULT_HOSTNAME := $(shell jq -er --arg machine "$(MACHINE)" ' \
+		.[] | select(.machine == $$machine) | \
+		((.friendly_name \
+			| sub("\\s*\\([^()]*\\)\\s*$$"; "") \
+			| sub("\\s+([Vv][0-9]+(\\.[0-9]+)*|[0-9]+(\\.[0-9]+)+)(\\s+(Managed|Unmanaged))?\\s*$$"; "") \
+			| [splits("\\s+") | select(length > 0 and . != "-")] \
+			| if length == 3 and .[2] == "Pro" then .[1] + "-Pro" \
+			  elif length <= 2 then .[-1] else null end) \
+			| strings | sub("-([Vv][0-9]+(\\.[0-9]+)*|[0-9]+(\\.[0-9]+)+)(-.*)?$$"; "") \
+			| select(test("^[A-Za-z0-9][A-Za-z0-9_+.-]{0,22}$$"))) // "RTLPlayground"' $(MACHINE_DESCRIPTOR))
 	MACHINE_PCB_NAME := $(shell jq -er --arg machine "$(MACHINE)" '[.[] | select(.machine == $$machine)] | if length == 0 then error("MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR)") elif length == 1 then .[0].pcb else error("expected exactly one machine entry") end' $(MACHINE_DESCRIPTOR))
 	ifeq ($(strip $(FRIENDLY_NAME)),)
     $(error MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR))
@@ -95,6 +106,7 @@ ifeq ($(strip $(FRIENDLY_NAME)),)
 $(error friendly_name is missing from $(MACHINE_DESCRIPTOR))
 endif
 	MACHINE_CC_FLAGS += -DFRIENDLY_NAME='"$(FRIENDLY_NAME)"'
+	MACHINE_CC_FLAGS += -DDEFAULT_HOSTNAME='"$(DEFAULT_HOSTNAME)"'
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
 endif

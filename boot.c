@@ -27,7 +27,6 @@ extern __xdata uint8_t sfr_data[4];
 #define BOOT_PAUSE_TICKS (SYS_TICK_HZ / 2)
 __xdata struct timer rtl8224_release;
 extern __xdata uint8_t tx_seq;
-extern __code const uint8_t * __code const hex;
 
 void early_boot_handle_button(void) __banked
 {
@@ -335,29 +334,9 @@ void setup_i2c(void) __banked
 }
 
 
-/* Give the switch a name carrying the tail of its MAC, so several of them on
- * one network are distinguishable out of the box. Called after the startup
- * config has been replayed and returns at once if that config already set a
- * name, so a configured switch does no work for it (suggested in review).
- *
- * Written without a loop on purpose. Locals - counters and pointers alike -
- * land in the 8051's internal-RAM overlay, and on an image with LACP and STP
- * both enabled that overlay is exhausted: a loop here makes the linker fail
- * with "Could not get 8 consecutive bytes in internal RAM for area OSEG".
- * Moving the code into its own function does not help; the overlay is shared
- * across the whole image. Hoisting the locals to xdata does not help either,
- * because itohex() is inline and brings its own frame. */
+/* A hostname from the startup configuration takes precedence. */
 void set_hostname_default(void) __banked
 {
-	if (hostname[0] != NUL)
-		return;
-
-	strcpy((__xdata uint8_t *)hostname, "RTLPlayground-");
-	hostname[14] = hex[uip_ethaddr.addr[3] >> 4];
-	hostname[15] = hex[uip_ethaddr.addr[3] & 0xf];
-	hostname[16] = hex[uip_ethaddr.addr[4] >> 4];
-	hostname[17] = hex[uip_ethaddr.addr[4] & 0xf];
-	hostname[18] = hex[uip_ethaddr.addr[5] >> 4];
-	hostname[19] = hex[uip_ethaddr.addr[5] & 0xf];
-	hostname[20] = NUL;
+	if (hostname[0] == NUL)
+		strcpy((__xdata uint8_t *)hostname, DEFAULT_HOSTNAME);
 }
