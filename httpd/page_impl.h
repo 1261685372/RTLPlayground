@@ -40,6 +40,12 @@ void send_lag(void);
 void send_stp(void) __banked;
 void send_lldp(void);
 void send_stp_counters(void) __banked;
+void send_acl(void) __banked;
+void send_acl_rules(uint8_t idx) __banked __reentrant;
+void send_acl_ranges(uint8_t kind) __banked __reentrant;
+void send_acl_meters(uint8_t idx) __banked;
+void send_acl_fields(void) __banked;
+void send_acl_counters(void) __banked;
 void send_vlanlist(void);
 
 /*  Convert only the lower nibble to ascii HEX char.

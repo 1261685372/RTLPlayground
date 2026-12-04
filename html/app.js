@@ -2505,6 +2505,8 @@ var LANG = {
         fw_toosmall: "Updates über HTTP werden bei Flash-Speichergrößen unter 1 MB nicht unterstützt"
     }
 };
+Object.assign(LANG.en, ACL_LABELS.en);
+Object.assign(LANG.zh, ACL_LABELS.zh);
 var rtlLang = (function() {
     var s = null;
     try {
@@ -2877,6 +2879,10 @@ var TABS = [{
     {
         id: "l2",
         icon: "M4 5h16M4 12h16M4 19h10"
+    },
+    {
+        id: "acl",
+        icon: "M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"
     },
     {
         id: "mirror",
@@ -5450,6 +5456,8 @@ tabHooks.bw = {
         })
     }
 };
+
+setupAcl();
 
 var IPRE = /^(\d{1,3}\.){3}\d{1,3}$/;
 

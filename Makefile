@@ -260,6 +260,7 @@ SRCS += \
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
+	httpd/page_acl.c \
 	httpd/html_out.c \
 	httpd/sessions.c \
 	httpd/page_stp.c
@@ -275,6 +276,7 @@ OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
 STARTUP_OBJ = $(BUILDDIR)/rtlplayground.rel
 DEPS := ${SRCS:%.c=$(BUILDDIR)/%.d}
+WEB_SCRIPTS := $(wildcard html/*.js)
 HTML := $(shell find html -name '*.html' -or -name '*.svg' -or -name '*.css' -or -name '*.ico')
 
 # Minified copy of the web UI sources, used as the fileadder input.
@@ -288,14 +290,14 @@ html_min: $(HTML_MIN_STAMP)
 
 $(HTML_MIN_LIST): FORCE
 	@mkdir -p $(BUILDDIR)
-	@echo $(sort $(HTML)) > $@.tmp
+	@echo $(sort $(HTML) $(WEB_SCRIPTS)) > $@.tmp
 	@cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@
 
-$(HTML_MIN_STAMP): $(HTML) html/app.js $(HTML_MIN_LIST) tools/minify.py tools/rjsmin.py $(if $(wildcard $(HTML_MIN)),,FORCE)
+$(HTML_MIN_STAMP): $(HTML) $(WEB_SCRIPTS) $(HTML_MIN_LIST) tools/minify.py tools/rjsmin.py $(if $(wildcard $(HTML_MIN)),,FORCE)
 	rm -rf $(HTML_MIN)
 	mkdir -p $(HTML_MIN)
 	@for f in $(HTML); do python3 tools/minify.py $$f $(HTML_MIN)/$$(basename $$f) || exit 1; done
-	python3 tools/rjsmin.py < html/app.js > $(HTML_MIN)/app.js || exit 1
+	@for f in $(WEB_SCRIPTS); do python3 tools/rjsmin.py < $$f > $(HTML_MIN)/$$(basename $$f) || exit 1; done
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
