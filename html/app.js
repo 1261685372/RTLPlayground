@@ -10,6 +10,7 @@ var LANG = {
         nav_mirror: "Mirroring",
         nav_isolate: "Isolation",
         nav_lag: "LAG",
+        nav_dot1x: "802.1X",
         nav_eee: "EEE",
         nav_bw: "Bandwidth",
         nav_system: "System",
@@ -2524,14 +2525,14 @@ function t(k, v) {
     return s;
 }
 
-function i18nApply() {
-    document.querySelectorAll("[data-i18n]").forEach(function(el) {
+function i18nApply(root = document) {
+    root.querySelectorAll("[data-i18n]").forEach(function(el) {
         el.textContent = t(el.getAttribute("data-i18n"))
     });
-    document.querySelectorAll("[data-i18n-t]").forEach(function(el) {
+    root.querySelectorAll("[data-i18n-t]").forEach(function(el) {
         el.title = t(el.getAttribute("data-i18n-t"))
     });
-    document.querySelectorAll("[data-i18n-p]").forEach(function(el) {
+    root.querySelectorAll("[data-i18n-p]").forEach(function(el) {
         el.placeholder = t(el.getAttribute("data-i18n-p"))
     });
 }
@@ -2701,6 +2702,13 @@ var CONF_CMDS = [
     /^laghash\s+[1-4](\s+\w+)+$/,
     /^isolate\s+\d+(\s+(off|\d+))+$/,
     /^stp\s+(on|off)$/, /^stp\s+(prio|hello|maxage|fwd|txhold)\s+\d+$/,
+    /^port\s+\d{1,2}\s+dot1x\s+(off|auto|force-auth|force-unauth)$/,
+    /^port\s+\d{1,2}\s+dot1x\s+action\s+(drop|guest)$/,
+    /^port\s+\d{1,2}\s+dot1x\s+mab\s+(on|off)$/,
+    /^dot1x\s+(on|off)$/,
+    /^dot1x\s+guest\s+\d{1,4}$/,
+    /^dot1x\s+server\s+\d{1,3}(\.\d{1,3}){3}(\s+\d{1,5})?$/,
+    /^dot1x\s+secret\s+\S+$/,
     /^stp\s+version\s+(rstp|stp)$/,
     /^stp\s+pathcost\s+(long|short)$/,
     /^stp\s+bpdu\s+(filter|flood)$/,
@@ -2899,6 +2907,10 @@ var TABS = [{
     {
         id: "lldp",
         icon: "M11 12a1 1 0 002 0 1 1 0 00-2 0M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"
+    },
+    {
+        id: "dot1x",
+        icon: "M12 2a5 5 0 00-5 5v3H6a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2v-8a2 2 0 00-2-2h-1V7a5 5 0 00-5-5zm-3 8V7a3 3 0 016 0v3H9z"
     },
     {
         id: "eee",
@@ -5244,6 +5256,38 @@ tabHooks.lldp = {
     enter: lldpLoad
 };
 
+var dot1xScript;
+tabHooks.dot1x = {
+    enter: function() {
+        if (dot1xScript) return;
+        var script = document.createElement("script");
+        var status = $("dot1x-load-status");
+        var retry = $("dot1x-retry");
+        status.textContent = rtlLang === "zh" ? "正在加载 802.1X…" : "Loading 802.1X…";
+        retry.hidden = true;
+        script.src = "/dot1x.js";
+        script.onload = function() {
+            var hooks = initDot1x();
+            tabHooks.dot1x = hooks;
+            $("dot1x-loading").hidden = true;
+            $("dot1x-panel").hidden = false;
+            if (curTab === "dot1x") hooks.enter();
+        };
+        script.onerror = function() {
+            script.remove();
+            dot1xScript = null;
+            status.textContent = rtlLang === "zh" ? "802.1X 页面加载失败。" : "Could not load the 802.1X page.";
+            retry.textContent = rtlLang === "zh" ? "重试" : "Retry";
+            retry.hidden = false;
+        };
+        dot1xScript = script;
+        document.head.appendChild(script);
+    }
+};
+$("dot1x-retry").addEventListener("click", function() {
+    tabHooks.dot1x.enter();
+});
+
 function eeeLoad() {
     return getJSON("/eee.json").then(function(s) {
         var tb = $("etable").tBodies[0];
@@ -6017,7 +6061,10 @@ var CONF_OVERWRITE = [
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
-    /^port\s+\d{1,2}(?!\s+(name|lldp)\b)/, /^port\s+\d{1,2}\s+name\b/,
+    /^dot1x\s+guest\b/,
+    /^dot1x\s+server\b/,
+    /^dot1x\s+secret\b/,
+    /^port\s+\d{1,2}\b(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,
     /^mirror\b/,
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
@@ -6025,7 +6072,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -6138,6 +6185,11 @@ function mergeConf(base, texts) {
                 conf.push(line);
                 return;
             }
+            if ((m = line.match(/^port (\d{1,2}) dot1x (?:(action|mab) )?(\S+)$/))) {
+                drop(new RegExp("^port " + m[1] + " dot1x " + (m[2] ? m[2] + " \\S+" : "(off|auto|force-auth|force-unauth)") + "$"));
+                conf.push(line);
+                return;
+            }
             for (var i = 0; i < CONF_TOGGLE.length; i++) {
                 if ((m = line.match(CONF_TOGGLE[i]))) {
                     drop(new RegExp("^" + m[1] + " (on|off)$"));
@@ -6152,7 +6204,7 @@ function mergeConf(base, texts) {
                     var key = line.match(rx)[0];
                     conf = conf.filter(function(item, i) {
                         var hit = item === key || (mg && /^vlan \d{1,4} mgmt$/.test(item)) || (item.indexOf(key + " ") === 0 &&
-                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0);
+                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0 && item.indexOf(key + " dot1x ") !== 0);
                         if (hit && i < at) at = i;
                         return !hit;
                     });
