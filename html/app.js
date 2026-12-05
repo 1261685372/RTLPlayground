@@ -1383,6 +1383,10 @@ var NAV_GROUPS = {
     tools: {
         icon: "M14 3l7 7-3 3-7-7zM3 18l6-6 3 3-6 6H3z",
         labelKey: "nav_tools"
+    },
+    system: {
+        icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18",
+        labelKey: "nav_system"
     }
 };
 
@@ -1487,10 +1491,16 @@ var TABS = [{
         icon: "M9 18h6m-5 3h4M8 14a6 6 0 118 0l-1 1v1H9v-1z",
         group: "tools"
     },
-    {
-        id: "system",
-        icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18"
-    },
+    { id: "system-network", group: "system", labelKey: "sy_network" },
+    { id: "system-services", group: "system", labelKey: "sy_services" },
+    { id: "system-mac", group: "system", labelKey: "sy_mac_title" },
+    { id: "system-time", group: "system", labelKey: "sy_time" },
+    { id: "system-password", group: "system", labelKey: "sy_password" },
+    { id: "system-console", group: "system", labelKey: "sy_console" },
+    { id: "system-display", group: "system", labelKey: "sy_display" },
+    { id: "system-snmp", group: "system", label: "SNMP" },
+    { id: "system-startup", group: "system", labelKey: "sy_startup" },
+    { id: "system-maintenance", group: "system", labelKey: "sy_maint" },
     {
         id: "fw",
         icon: "M12 3v12M8 11l4 4 4-4M4 19h16"
@@ -1535,7 +1545,18 @@ function navGroup(id) {
     return navGroups[id].querySelector("ul.navsub");
 }
 
+function tabLabel(tab) {
+    return tab.label || t(tab.labelKey || "nav_" + tab.id);
+}
+
+function tabFromHash() {
+    var id = location.hash.slice(1);
+    return id === "system" ? "system-network" : id;
+}
+
 function showTab(id) {
+    var tab = TABS.find(function(tab) { return tab.id === id; });
+    if (!tab) return;
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
     curTab = id;
@@ -1543,15 +1564,9 @@ function showTab(id) {
         $("tab-" + tb.id).classList.toggle("act", tb.id === id);
         $("nv-" + tb.id).classList.toggle("act", tb.id === id);
     });
-    $("ttitle").textContent = t("nav_" + id);
-    var tb = null;
-    TABS.forEach(function(t) {
-        if (t.id === id) tb = t;
-    });
-    if (tb && tb.group) {
-        var g = $("nv-" + tb.group);
-        if (g) g.classList.add("open");
-    }
+    var title = tabLabel(tab);
+    $("ttitle").textContent = tab.group === "system" ? t("nav_system") + " › " + title : title;
+    if (tab.group) $("nv-" + tab.group).classList.add("open");
     $("nav").classList.remove("open");
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
     var hk = tabHooks[id];
@@ -1565,13 +1580,11 @@ function buildNav() {
                 showTab(tb.id)
             }
         }, [
-            h("span", {
+            tb.icon && h("span", {
                 html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="' + tb.icon + '"/></svg>'
             }),
-            h("span", {
-                text: t("nav_" + tb.id)
-            }),
-        ]);
+            h("span", {text: tabLabel(tb)}),
+        ].filter(Boolean));
         if (tb.group) {
             navGroup(tb.group).appendChild(li);
             return;
@@ -4151,7 +4164,7 @@ function okIp(s) {
     });
 }
 
-function sysLoad() {
+function loadNetworkPage() {
     var apply = $("sy-apply");
     apply.disabled = true;
     var info = pollInfo().then(function() {
@@ -4162,20 +4175,31 @@ function sysLoad() {
         $("sy-mask2").value = secondary ? S.info.ip2_netmask : "";
         $("sy-gw").value = S.info.ip_gateway || "";
         $("sy-host").value = S.info.hostname || "";
-        $("sy-mac-current").textContent = S.info.mac_address || "–";
         $("sy-mode").value = S.info.ip_source === "dhcp" ? "dhcp" : "static";
         syModeUi();
-        var sl = (S.info.syslog_server || "").split(":");
-        if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
-        if (sl[1]) $("sy-sysport").value = sl[1];
-        if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
     });
-    Promise.all([info, cfgReload(), dnsLoad()]).then(function(results) {
-        if (results[1] == null) return;
-        loadStartupNetwork(results[1]);
+    Promise.all([info, getText("/config"), dnsLoad()]).then(function(results) {
+        loadStartupNetwork(results[1].replace(/\0[\s\S]*$/, ""));
         $("sy-host").defaultValue = $("sy-host").value;
         apply.disabled = false;
     }).catch(function() {});
+}
+
+function loadServicesPage() {
+    pollInfo().then(function() {
+        var server = (S.info.syslog_server || "").split(":");
+        $("sy-sysip").value = server[0] === "0.0.0.0" ? "" : server[0];
+        $("sy-sysport").value = server[1] || "";
+        $("sy-sesstmo").value = S.info.session_timeout || "";
+    }).catch(function() {});
+    getText("/config").then(loadStartupServices).catch(function() {});
+}
+
+function loadMacPage() {
+    pollInfo().then(function() {
+        $("sy-mac-current").textContent = S.info.mac_address || "–";
+    }).catch(function() {});
+    getText("/config").then(loadStartupMac).catch(function() {});
 }
 
 function loadStartupNetwork(config) {
@@ -4422,22 +4446,28 @@ $("sy-mac-save").addEventListener("click", function() {
     saveRunningConfig(mac);
 });
 
-function cfgParseKnown(txt) {
+function loadStartupServices(txt) {
     var syslog = false;
-    var mac = "";
-    txt.split(/\r?\n/).forEach(function(l) {
-        l = l.trim();
-        if (/^syslog on$/.test(l)) syslog = true;
-        if (/^syslog off$/.test(l)) syslog = false;
-        var match = /^mac\s+(\S+)$/.exec(l);
-        if (match) mac = managementMac(match[1]) || mac;
+    txt.replace(/\0[\s\S]*$/, "").split(/\r?\n/).forEach(function(line) {
+        line = line.trim();
+        if (line === "syslog on") syslog = true;
+        if (line === "syslog off") syslog = false;
     });
     $("sy-syslog").checked = syslog;
+}
+
+function loadStartupMac(txt) {
+    var mac = "";
+    txt.replace(/\0[\s\S]*$/, "").split(/\r?\n/).forEach(function(line) {
+        var match = /^mac\s+(\S+)$/.exec(line.trim());
+        if (match) mac = managementMac(match[1]) || mac;
+    });
     $("sy-mac-mode").value = mac ? "custom" : "auto";
     $("sy-mac").value = mac;
     managementMacUi();
     $("sy-mac-mode").disabled = $("sy-mac-save").disabled = false;
 }
+
 function syModeUi() {
     var dhcp = $("sy-mode").value === "dhcp";
     ["sy-ip", "sy-mask", "sy-gw", "sy-dns1", "sy-dns2"].forEach(function(id) {
@@ -4554,11 +4584,11 @@ $("sy-sesstmo").addEventListener("change", function() {
     var v = +this.value;
     if (!(v >= 1 && v <= 65535)) {
         toast(t("sy_sesstmo_err"), "err");
-        sysLoad();
+        loadServicesPage();
         return;
     }
     postCmd("session " + v).catch(function() {
-        sysLoad()
+        loadServicesPage();
     });
 });
 $("sy-pwapply").addEventListener("click", function() {
@@ -4646,8 +4676,6 @@ function cfgReload() {
         x = x.replace(/\0[\s\S]*$/, "");
         setConfigEditor(x);
         cfgBytes();
-        cfgParseKnown(x);
-        return x;
     }).catch(function() {});
 }
 
@@ -4775,9 +4803,13 @@ $("sy-browser-sync").addEventListener("click", function() {
         button.disabled = false;
     });
 });
-tabHooks.system = {
+tabHooks["system-network"] = {enter: loadNetworkPage};
+tabHooks["system-services"] = {enter: loadServicesPage};
+tabHooks["system-mac"] = {enter: loadMacPage};
+tabHooks["system-snmp"] = {enter: function() { pollInfo().catch(function() {}); }};
+tabHooks["system-startup"] = {enter: cfgReload};
+tabHooks["system-time"] = {
     enter: function() {
-        sysLoad();
         ntpLoad();
         clearInterval(ntpTimer);
         ntpTimer = setInterval(ntpTick, 1000)
@@ -5051,7 +5083,8 @@ function doWriteConfig(txt, fromLog) {
         if (cleared) setDirty(false);
         setConfigEditor(txt);
         cfgBytes();
-        cfgParseKnown(txt);
+        loadStartupServices(txt);
+        loadStartupMac(txt);
         toast(t("cw_saved"), "ok");
     }).catch(function(e) {
         toast(e.message || String(e), "err")
@@ -5586,12 +5619,10 @@ function startPage() {
     i18nApply();
     buildNav();
     window.addEventListener("hashchange", function() {
-        var id = location.hash.slice(1);
-        if (TABS.some(function(tb) {
-                return tb.id === id
-            }) && id !== curTab) showTab(id);
+        var id = tabFromHash();
+        if (id !== curTab || location.hash === "#system") showTab(id);
     });
-    var id = location.hash.slice(1);
+    var id = tabFromHash();
     if (!TABS.some(function(tb) {
             return tb.id === id
         })) id = "dash";

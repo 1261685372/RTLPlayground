@@ -90,6 +90,7 @@ button:disabled,.in:disabled{opacity:.45;cursor:default;filter:none}
 main{padding:18px 20px 40px;width:100%;overflow-y:auto;}
 section.tab{display:none;max-width:1400px;}
 section.tab.act{display:block}
+section.system-tab{max-width:720px}
 .card{
   background:var(--panel);border:1px solid var(--bd);border-radius:10px;
   box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;
@@ -588,120 +589,140 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
-    <section class="tab" id="tab-system">
-      <div class="grid2">
-        <div class="card"><h2 data-i18n="sy_network">Network</h2>
-          <label class="row"><span class="lb" data-i18n="i_host">Hostname</span><input class="in" id="sy-host" maxlength="23"></label>
-          <label class="row"><span class="lb" data-i18n="sy_mode">Addressing</span><select class="in" id="sy-mode" data-i18n-t="sy_dhcp_t"><option value="static" data-i18n="sy_static">Static</option><option value="dhcp">DHCP</option></select></label>
-          <label class="row"><span class="lb" data-i18n="i_ip">IP address</span><input class="in" id="sy-ip" size="15"></label>
-          <label class="row"><span class="lb" data-i18n="i_mask">Netmask</span><input class="in" id="sy-mask" size="15"></label>
-          <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span><input class="in" id="sy-gw" size="15"></label>
-          <label class="row"><span class="lb" data-i18n="sy_dns1">DNS server</span><input class="in" id="sy-dns1" size="15"></label>
-          <label class="row"><span class="lb" data-i18n="sy_dns2">Second DNS</span><input class="in" id="sy-dns2" size="15"></label>
-          <p class="small mut" id="sy-dnsdhcp"></p>
-          <hr style="margin:12px 0 8px">
-          <h2 data-i18n="sy_ip2_title">Secondary IPv4 address</h2>
-          <label class="row"><span class="lb" data-i18n="sy_ip2_address">Second IP address</span><input class="in" id="sy-ip2" size="15" maxlength="15"></label>
-          <label class="row"><span class="lb" data-i18n="sy_ip2_mask">Second netmask</span><input class="in" id="sy-mask2" size="15" maxlength="15"></label>
-          <div style="margin-top:12px"><button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button></div>
-        </div>
-        <div class="grid2" style="grid-template-columns:minmax(0,1fr)">
-          <div class="card"><h2 data-i18n="sy_services">Services</h2>
-            <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
-              <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
-            <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
-              <span class="small mut" data-i18n="sy_server">Server</span>
-              <input class="in" id="sy-sysip" style="flex:1;min-width:0;width:0" data-i18n-p="sy_sysip">
-              <span class="small mut" data-i18n="sy_port">Port</span>
-              <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
-            <label class="row" style="justify-content:space-between"><span data-i18n="sy_sesstmo">Session timeout (s)</span>
-              <input class="in" id="sy-sesstmo" style="width:80px" type="number" min="1" max="65535"></label>
-            <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
-          </div>
-          <div class="card">
-            <h2 data-i18n="sy_mac_title">MAC address settings</h2>
-            <div class="row" style="margin:8px 0"><span class="small mut" data-i18n="sy_mac_current">Current MAC</span> <span class="mono" id="sy-mac-current">–</span></div>
-            <label class="row"><span class="lb" data-i18n="sy_mac_mode">Startup mode</span>
-              <select class="in" id="sy-mac-mode" disabled>
-                <option value="auto" data-i18n="c_auto">Auto</option>
-                <option value="custom" data-i18n="sy_mac_custom">Custom</option>
-              </select></label>
-            <label class="row" id="sy-mac-row" hidden><span class="lb" data-i18n="i_mac">MAC</span>
-              <input class="in mono" id="sy-mac" size="17" maxlength="17" spellcheck="false" autocomplete="off" placeholder="02:12:34:56:78:9a"></label>
-            <button class="ctl pri" id="sy-mac-save" data-i18n="sy_mac_save" disabled>Save to flash</button>
-            <p class="small mut" data-i18n="sy_mac_note">Takes effect after reboot. Auto uses the factory MAC if available, or derives one from the chip ID.</p>
-          </div>
-        </div>
-        <div class="card" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
-          <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>
-            <span class="switch"><input type="checkbox" id="sy-ntp"><i></i></span></label>
-          <label class="row"><span class="lb" data-i18n="sy_ntpsrv">NTP server</span><input class="in" id="sy-ntpsrv" maxlength="47" data-i18n-p="sy_ntpsrv_p"></label>
-          <label class="row"><span class="lb" data-i18n="sy_ntpint">Poll interval [min]</span><input class="in sm" id="sy-ntpint" type="number" min="1" max="1440"></label>
-          <label class="row"><span class="lb" data-i18n="sy_tz">Time zone</span><select class="in" id="sy-tz"></select></label>
-          <label class="row"><span class="lb" data-i18n="sy_dst">Daylight saving</span><select class="in" id="sy-dst"><option value="off" data-i18n="c_offc">Off</option><option value="eu" data-i18n="sy_dst_eu">Europe</option><option value="us" data-i18n="sy_dst_us">United States</option></select></label>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
-            <button class="ctl pri" id="sy-ntpapply" data-i18n="c_apply">Apply</button>
-            <button class="ctl" id="sy-ntprefresh" data-i18n="c_refresh">Refresh</button>
-            <button class="ctl" id="sy-browser-sync" data-i18n="sy_browser_sync">Sync with browser</button>
-          </div>
-          <label class="row" style="margin-top:10px"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></label>
-          <label class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></label>
-          <label class="row"><span class="lb" data-i18n="sy_ntpaddr">Server address</span><span class="mono" id="sy-ntpaddr">-</span></label>
-          <p class="small mut" style="margin-top:8px" data-i18n="sy_time_note">The switch has no battery backed clock.</p>
-        </div>
-        <div class="card"><h2 data-i18n="sy_password">Admin password</h2>
-          <label class="row"><span class="lb" data-i18n="sy_newpw">New password</span><input class="in" id="sy-pw1" type="password" autocomplete="new-password"></label>
-          <label class="row"><span class="lb" data-i18n="sy_repeat">Repeat</span><input class="in" id="sy-pw2" type="password" autocomplete="new-password"></label>
-          <button class="ctl pri" id="sy-pwapply" style="margin-top:8px" data-i18n="sy_pwapply">Change password</button>
-          <p class="small mut" style="margin-top:8px" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
-        </div>
-        <div class="card"><h2 data-i18n="sy_console">Console</h2>
-          <div style="display:flex;gap:8px">
-            <input class="in" id="sy-cmd" style="flex:1" data-i18n-p="sy_cmd" spellcheck="false">
-            <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
-          </div>
-          <pre class="cfg" id="sy-cout" style="margin-top:10px;min-height:70px;max-height:180px;overflow:auto"></pre>
-        </div>
-        <div class="card"><h2 data-i18n="sy_display">Display</h2>
-          <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
-            <select class="in" id="langSel">
-              <option value="de">Deutsch</option>
-              <option value="en">English</option>
-              <option value="es">Español</option>
-              <option value="fr">Français</option>
-              <option value="ja">日本語</option>
-              <option value="zh">中文</option>
-              
-            </select></label>
-          <label class="row"><span class="lb" data-i18n="sy_theme">Theme</span>
-            <select class="in" id="themeSel">
-              <option value="auto" data-i18n="th_auto">System</option>
-              <option value="auto-sel" data-i18n="th_auto_sel">System (Selenized)</option>
-              <option value="light" data-i18n="th_light">Light</option>
-              <option value="dark" data-i18n="th_dark">Dark</option>
-              <option value="sel-light" data-i18n="th_sel_light">Selenized Light</option>
-              <option value="sel-dark" data-i18n="th_sel_dark">Selenized Dark</option>
-            </select></label>
-          <p class="small mut" data-i18n="sy_display_note">Stored in this browser only.</p>
-        </div>
-        <div class="card" id="sy-snmp" style="display:none"><h2>SNMP</h2>
-          <div class="row"><span class="lb" id="sy-snmp-label" data-i18n="snmp_agent">SNMP agent</span><span id="sy-snmp-enabled"></span>
-            <label class="switch" style="margin-left:auto"><input type="checkbox" id="sy-snmp-toggle" aria-labelledby="sy-snmp-label"><i></i></label></div>
-          <label class="row"><span class="lb" data-i18n="snmp_manager">Allowed manager</span><input class="in mono" id="sy-snmp-manager" maxlength="18" placeholder="192.0.2.250/32" aria-describedby="sy-snmp-manager-note"></label>
-          <p class="small mut" id="sy-snmp-manager-note" data-i18n="snmp_manager_note">Manager IP or network in CIDR notation. Use /32 for one host.</p>
-          <label class="row"><span class="lb" data-i18n="snmp_community">Community</span><input class="in" id="sy-snmp-secret" type="password" maxlength="32" autocomplete="new-password" aria-describedby="sy-snmp-community"></label>
-          <p class="small mut" id="sy-snmp-community"></p>
-          <div style="display:flex;gap:10px;margin:12px 0">
-            <button class="ctl pri" id="sy-snmp-apply" data-i18n="c_apply">Apply</button>
-            <button class="ctl" id="sy-snmp-refresh" data-i18n="c_refresh">Refresh</button>
-          </div>
-          <div class="row"><span class="lb" data-i18n="snmp_protocol">Protocol</span><span>SNMPv2c</span></div>
-          <div class="row"><span class="lb" data-i18n="snmp_access">Access</span><span data-i18n="snmp_read_only">Read-only</span></div>
-          <div class="row"><span class="lb" data-i18n="snmp_udp_port">UDP port</span><span>161</span></div>
-          <p class="small mut" data-i18n="snmp_save_note">Use Save to flash to keep these settings after reboot.</p>
-          </div>
+    <section class="tab system-tab" id="tab-system-network">
+      <div class="card"><h2 data-i18n="sy_network">Network</h2>
+        <label class="row"><span class="lb" data-i18n="i_host">Hostname</span><input class="in" id="sy-host" maxlength="23"></label>
+        <label class="row"><span class="lb" data-i18n="sy_mode">Addressing</span><select class="in" id="sy-mode" data-i18n-t="sy_dhcp_t"><option value="static" data-i18n="sy_static">Static</option><option value="dhcp">DHCP</option></select></label>
+        <label class="row"><span class="lb" data-i18n="i_ip">IP address</span><input class="in" id="sy-ip" size="15"></label>
+        <label class="row"><span class="lb" data-i18n="i_mask">Netmask</span><input class="in" id="sy-mask" size="15"></label>
+        <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span><input class="in" id="sy-gw" size="15"></label>
+        <label class="row"><span class="lb" data-i18n="sy_dns1">DNS server</span><input class="in" id="sy-dns1" size="15"></label>
+        <label class="row"><span class="lb" data-i18n="sy_dns2">Second DNS</span><input class="in" id="sy-dns2" size="15"></label>
+        <p class="small mut" id="sy-dnsdhcp"></p>
+        <hr style="margin:12px 0 8px">
+        <h2 data-i18n="sy_ip2_title">Secondary IPv4 address</h2>
+        <label class="row"><span class="lb" data-i18n="sy_ip2_address">Second IP address</span><input class="in" id="sy-ip2" size="15" maxlength="15"></label>
+        <label class="row"><span class="lb" data-i18n="sy_ip2_mask">Second netmask</span><input class="in" id="sy-mask2" size="15" maxlength="15"></label>
+        <div style="margin-top:12px"><button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button></div>
       </div>
-      <div class="card" style="margin-top:16px"><h2><span data-i18n="sy_startup">Startup configuration</span>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-services">
+      <div class="card"><h2 data-i18n="sy_services">Services</h2>
+        <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
+          <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
+        <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
+          <span class="small mut" data-i18n="sy_server">Server</span>
+          <input class="in" id="sy-sysip" style="flex:1;min-width:0;width:0" data-i18n-p="sy_sysip">
+          <span class="small mut" data-i18n="sy_port">Port</span>
+          <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
+        <label class="row" style="justify-content:space-between"><span data-i18n="sy_sesstmo">Session timeout (s)</span>
+          <input class="in" id="sy-sesstmo" style="width:80px" type="number" min="1" max="65535"></label>
+        <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
+      </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-mac">
+      <div class="card">
+        <h2 data-i18n="sy_mac_title">MAC address settings</h2>
+        <div class="row" style="margin:8px 0"><span class="small mut" data-i18n="sy_mac_current">Current MAC</span> <span class="mono" id="sy-mac-current">–</span></div>
+        <label class="row"><span class="lb" data-i18n="sy_mac_mode">Startup mode</span>
+          <select class="in" id="sy-mac-mode" disabled>
+            <option value="auto" data-i18n="c_auto">Auto</option>
+            <option value="custom" data-i18n="sy_mac_custom">Custom</option>
+          </select></label>
+        <label class="row" id="sy-mac-row" hidden><span class="lb" data-i18n="i_mac">MAC</span>
+          <input class="in mono" id="sy-mac" size="17" maxlength="17" spellcheck="false" autocomplete="off" placeholder="02:12:34:56:78:9a"></label>
+        <button class="ctl pri" id="sy-mac-save" data-i18n="sy_mac_save" disabled>Save to flash</button>
+        <p class="small mut" data-i18n="sy_mac_note">Takes effect after reboot. Auto uses the factory MAC if available, or derives one from the chip ID.</p>
+      </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-time">
+      <div class="card" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
+        <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>
+          <span class="switch"><input type="checkbox" id="sy-ntp"><i></i></span></label>
+        <label class="row"><span class="lb" data-i18n="sy_ntpsrv">NTP server</span><input class="in" id="sy-ntpsrv" maxlength="47" data-i18n-p="sy_ntpsrv_p"></label>
+        <label class="row"><span class="lb" data-i18n="sy_ntpint">Poll interval [min]</span><input class="in sm" id="sy-ntpint" type="number" min="1" max="1440"></label>
+        <label class="row"><span class="lb" data-i18n="sy_tz">Time zone</span><select class="in" id="sy-tz"></select></label>
+        <label class="row"><span class="lb" data-i18n="sy_dst">Daylight saving</span><select class="in" id="sy-dst"><option value="off" data-i18n="c_offc">Off</option><option value="eu" data-i18n="sy_dst_eu">Europe</option><option value="us" data-i18n="sy_dst_us">United States</option></select></label>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
+          <button class="ctl pri" id="sy-ntpapply" data-i18n="c_apply">Apply</button>
+          <button class="ctl" id="sy-ntprefresh" data-i18n="c_refresh">Refresh</button>
+          <button class="ctl" id="sy-browser-sync" data-i18n="sy_browser_sync">Sync with browser</button>
+        </div>
+        <label class="row" style="margin-top:10px"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></label>
+        <label class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></label>
+        <label class="row"><span class="lb" data-i18n="sy_ntpaddr">Server address</span><span class="mono" id="sy-ntpaddr">-</span></label>
+        <p class="small mut" style="margin-top:8px" data-i18n="sy_time_note">The switch has no battery backed clock.</p>
+      </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-password">
+      <div class="card"><h2 data-i18n="sy_password">Admin password</h2>
+        <label class="row"><span class="lb" data-i18n="sy_newpw">New password</span><input class="in" id="sy-pw1" type="password" autocomplete="new-password"></label>
+        <label class="row"><span class="lb" data-i18n="sy_repeat">Repeat</span><input class="in" id="sy-pw2" type="password" autocomplete="new-password"></label>
+        <button class="ctl pri" id="sy-pwapply" style="margin-top:8px" data-i18n="sy_pwapply">Change password</button>
+        <p class="small mut" style="margin-top:8px" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
+      </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-console">
+      <div class="card"><h2 data-i18n="sy_console">Console</h2>
+        <div style="display:flex;gap:8px">
+          <input class="in" id="sy-cmd" style="flex:1" data-i18n-p="sy_cmd" spellcheck="false">
+          <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
+        </div>
+        <pre class="cfg" id="sy-cout" style="margin-top:10px;min-height:70px;max-height:180px;overflow:auto"></pre>
+      </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-display">
+      <div class="card"><h2 data-i18n="sy_display">Display</h2>
+        <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
+          <select class="in" id="langSel">
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="ja">日本語</option>
+            <option value="zh">中文</option>
+
+          </select></label>
+        <label class="row"><span class="lb" data-i18n="sy_theme">Theme</span>
+          <select class="in" id="themeSel">
+            <option value="auto" data-i18n="th_auto">System</option>
+            <option value="auto-sel" data-i18n="th_auto_sel">System (Selenized)</option>
+            <option value="light" data-i18n="th_light">Light</option>
+            <option value="dark" data-i18n="th_dark">Dark</option>
+            <option value="sel-light" data-i18n="th_sel_light">Selenized Light</option>
+            <option value="sel-dark" data-i18n="th_sel_dark">Selenized Dark</option>
+          </select></label>
+        <p class="small mut" data-i18n="sy_display_note">Stored in this browser only.</p>
+      </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-snmp">
+      <div class="card" id="sy-snmp" style="display:none"><h2>SNMP</h2>
+        <div class="row"><span class="lb" id="sy-snmp-label" data-i18n="snmp_agent">SNMP agent</span><span id="sy-snmp-enabled"></span>
+          <label class="switch" style="margin-left:auto"><input type="checkbox" id="sy-snmp-toggle" aria-labelledby="sy-snmp-label"><i></i></label></div>
+        <label class="row"><span class="lb" data-i18n="snmp_manager">Allowed manager</span><input class="in mono" id="sy-snmp-manager" maxlength="18" placeholder="192.0.2.250/32" aria-describedby="sy-snmp-manager-note"></label>
+        <p class="small mut" id="sy-snmp-manager-note" data-i18n="snmp_manager_note">Manager IP or network in CIDR notation. Use /32 for one host.</p>
+        <label class="row"><span class="lb" data-i18n="snmp_community">Community</span><input class="in" id="sy-snmp-secret" type="password" maxlength="32" autocomplete="new-password" aria-describedby="sy-snmp-community"></label>
+        <p class="small mut" id="sy-snmp-community"></p>
+        <div style="display:flex;gap:10px;margin:12px 0">
+          <button class="ctl pri" id="sy-snmp-apply" data-i18n="c_apply">Apply</button>
+          <button class="ctl" id="sy-snmp-refresh" data-i18n="c_refresh">Refresh</button>
+        </div>
+        <div class="row"><span class="lb" data-i18n="snmp_protocol">Protocol</span><span>SNMPv2c</span></div>
+        <div class="row"><span class="lb" data-i18n="snmp_access">Access</span><span data-i18n="snmp_read_only">Read-only</span></div>
+        <div class="row"><span class="lb" data-i18n="snmp_udp_port">UDP port</span><span>161</span></div>
+        <p class="small mut" data-i18n="snmp_save_note">Use Save to flash to keep these settings after reboot.</p>
+        </div>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-startup">
+      <div class="card"><h2><span data-i18n="sy_startup">Startup configuration</span>
         <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot</span></span></h2>
         <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
         <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
@@ -710,7 +731,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
         </div>
       </div>
-      <div class="card dangerzone" style="margin-top:16px"><h2 data-i18n="sy_maint">Maintenance</h2>
+    </section>
+
+    <section class="tab system-tab" id="tab-system-maintenance">
+      <div class="card dangerzone"><h2 data-i18n="sy_maint">Maintenance</h2>
         <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
       </div>
     </section>
