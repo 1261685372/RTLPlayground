@@ -12,7 +12,8 @@ static __xdata uint16_t health_idle_ticks;
 static __xdata uint16_t health_idle_sub;
 static __xdata uint16_t health_window;
 
-static void health_idle_add(void)
+/* Keep arithmetic temporaries off the direct RAM overlay. */
+static void health_idle_add(void) __reentrant
 {
 	static __xdata uint16_t base;
 	static __xdata uint16_t d;

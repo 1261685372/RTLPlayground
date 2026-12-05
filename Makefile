@@ -295,6 +295,10 @@ SRCS += \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
 
+ifneq ($(HEALTH),)
+SRCS += health.c
+endif
+
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
 STARTUP_OBJ = $(BUILDDIR)/rtlplayground.rel
