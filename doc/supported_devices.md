@@ -115,6 +115,7 @@ Build-verified board profiles awaiting hardware testing
 
 - [Lianguo HYWS-SGT0108S V1.03](devices/2G5F_10G_V1.03.md)
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
+- [ZX-SWTG015AS (PCB-SWTG115AS-V1.0-11639)](devices/PCB-SWTG115AS-V1.0-11639.md)
 - [iKuai IK-S3009MT](devices/IK-S3009MT.md)
 - [GRJ-4GT-2SX](adapted_targets.md)
 - [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
