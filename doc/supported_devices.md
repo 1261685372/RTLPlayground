@@ -61,6 +61,7 @@ The following devices have been tested and are fully working:
 | Ruiying  | RY-5GT-1SX      | No      | [FG-5GT-1SX_V1.1](devices/FG-5GT-1SX_V1.1.md)                                         | 4M    | 5 + 1 |
 | Ruiying  | RY-8GT-1SX      | No      | [FG-8GT-1SX](devices/FG-8GT-1SX.md)                                                   | 1M    | 8 + 1 |
 | SICSOLINK| SL-G0402F       | No      | [PCB-K0402W-V3.0](devices/PCB-K0402W-V3.0.md)                                         |       | 4 + 2 |
+| Sirivision | SR-S25G2106F  | Yes     | [S25G2106FP V1.1](devices/S25G2106FP_V1.1.md)                                         | 2M    | 5 + 1 |
 | Sirivision | SR-S25G2109F  | Yes     | [S25G1109FP V1.3](devices/S25G1109FP_V1.3.md)                                         | 2M    | 8 + 1 |
 | Sirivision | SR-S25G2206F  | No      | [SR-S25G2206F-N-V1.2](devices/SR-S25G2206F-N-V1.2.md)                                 | 2M    | 4 + 2 |
 | Sodola   | SL-SWTG124AS-D  | Yes     | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       | 2M    | 4 + 2 |
