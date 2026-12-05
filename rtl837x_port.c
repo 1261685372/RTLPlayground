@@ -586,10 +586,12 @@ void port_stats_print(void) __banked
 		}
 		else
 		{
-			if (i < 8)
-				reg_read_m(RTL837X_REG_LINKS);
-			else
+#if MACHINE_MAX_PORT >= 8
+			if (i >= 8)
 				reg_read_m(RTL837X_REG_LINKS_89);
+			else
+#endif
+				reg_read_m(RTL837X_REG_LINKS);
 
 			b = sfr_data[3 - ((i & 7) >> 1)];	
 			b = (i & 1) ? b >> 4 : b & 0xf;

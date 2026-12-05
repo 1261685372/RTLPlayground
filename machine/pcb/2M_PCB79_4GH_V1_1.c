@@ -5,17 +5,17 @@ __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.flash_sio = 1,
 	.mac_flash_offset = 0x1FC000,
-	// Four integrated copper PHYs on MACs 4 through 7.
-	.log_to_phys_port = {NOP, NOP, NOP, NOP, 1, 2, 3, 4, NOP},
+	// Front-panel ports 1 through 4 are wired to MACs 7 through 4.
+	.log_to_phys_port = {NOP, NOP, NOP, NOP, 4, 3, 2, 1, NOP},
 	.sds_settings[0].usage = SDS_UNUSED,
 	.sds_settings[1].usage = SDS_UNUSED,
 	.reset_pin = GPIO_NA,
-	.high_leds = { .mux = LED_29, .enable = LED_27 | LED_29 },
+	.high_leds = { .mux = LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
 	.led_sets = {
 		{
-			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-			0, 0,
+			// The populated port LED uses channel 0 at every link speed.
+			LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
+			0, 0, 0,
 		},
 	},
 	.led_mux_custom = 1,
