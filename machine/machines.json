@@ -157,6 +157,12 @@
     "pcb": "SR_S25G2206F_N_V1_2"
   },
   {
+    "machine": "KEEPLINK_KP_9000_4GHML",
+    "friendly_name": "keepLiNK KP-9000-4GHML",
+    "pcb": "2M_PCB79_4GH_V1_1",
+    "profile_header": "machine/2M_PCB79_4GH_V1_1.h"
+  },
+  {
     "machine": "KEEPLINK_KP_9000_6XHML_X2_V1_1",
     "friendly_name": "keepLiNK KP-9000-6XHML-X2",
     "pcb": "2M_PCB43_V1_1"
