@@ -111,7 +111,7 @@ class Handler(SimpleHTTPRequestHandler):
             "/lag.json": self._api_lag,
             "/mirror.json": self._api_mirror,
             "/ports.json": self._api_ports,
-            "/traffic.json": self._api_traffic,
+            "/traffic.json": lambda: self._api_traffic(query),
             "/storm.json": self._api_storm,
             "/stp.json": self._api_stp,
             "/stpcnt.json": self._api_stpcnt,
@@ -629,7 +629,7 @@ class Handler(SimpleHTTPRequestHandler):
         last_called = now
         return ports
 
-    def _api_traffic(self):
+    def _api_traffic(self, query):
         global last_called, machine_config
         now = max(int(time.time()), last_called + 1)
         elapsed = now - last_called
@@ -653,6 +653,8 @@ class Handler(SimpleHTTPRequestHandler):
                 "rxG": f"0x{rx_g[n]:016x}",
                 "rxB": f"0x{rx_b[n]:016x}",
             }
+            if query.get("errors") == ["0"]:
+                del item["txB"], item["rxB"]
             ports.append(item)
 
         last_called = now

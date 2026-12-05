@@ -1015,7 +1015,7 @@ newdata:
 		__xdata uint8_t *q = p;
 		while (*p && !is_separator(*p))
 			p++;
-		__xdata uint8_t *acl_args = *p == '?' ? p + 1 : 0;
+		__xdata uint8_t *query_args = *p == '?' ? p + 1 : 0;
 		*p = NUL;
 		dbg_string_x(q);
 		dbg_char('\n');
@@ -1035,7 +1035,7 @@ newdata:
 			} else if (!strcmp(q, "/sfp.json")) {
 				send_sfp_modules();
 			} else if (!strcmp(q, "/traffic.json")) {
-				send_traffic();
+				send_traffic(!query_args || !is_word(query_args, "errors=0"));
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
 			} else if (!strcmp(q, "/vlan.json")) {
@@ -1062,15 +1062,15 @@ newdata:
 			} else if (!strcmp(q, "/acl.json")) {
 				send_acl();
 			} else if (is_word(q, "/aclrule.json")) {
-				if (acl_query(acl_args, "idx=", 1, 64))
+				if (acl_query(query_args, "idx=", 1, 64))
 					send_acl_rules(short_parsed);
 				else send_bad_request();
 			} else if (is_word(q, "/aclrange.json")) {
-				if (acl_query(acl_args, "kind=", 0, 2))
+				if (acl_query(query_args, "kind=", 0, 2))
 					send_acl_ranges(short_parsed);
 				else send_bad_request();
 			} else if (is_word(q, "/aclmeter.json")) {
-				if (acl_query(acl_args, "idx=", 0, 63))
+				if (acl_query(query_args, "idx=", 0, 63))
 					send_acl_meters(short_parsed);
 				else send_bad_request();
 			} else if (!strcmp(q, "/aclfield.json")) {

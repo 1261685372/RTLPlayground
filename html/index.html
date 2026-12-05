@@ -133,8 +133,10 @@ table.t tr.sel{background:var(--panel2); font-weight: bold;}
   #sysinfo th{min-width:0;overflow-wrap:anywhere}
   #sysinfo td{width:32%}
 }
-#dashports td:not(:nth-child(3)){white-space:nowrap}
-#dashports td:nth-child(3){min-width:80px;overflow-wrap:anywhere}
+#dashports{table-layout:fixed;min-width:640px}
+#dashports th,#dashports td{text-align:center;overflow-wrap:anywhere}
+#dashports th:first-child,#dashports td:first-child{text-align:left}
+#dashports .vlan-col{width:4rem}
 input.in,select.in,textarea.in{
   background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:5px 8px;outline:none;
 }
@@ -313,11 +315,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <thead><tr>
             <th scope="col" data-i18n="c_port">Port</th>
             <th scope="col" data-i18n="c_link">Link</th>
-            <th scope="col"><a href="#vlan">VLAN ID</a></th>
+            <th scope="col" data-i18n="d_poe">PoE status</th>
+            <th scope="col" class="vlan-col"><a href="#vlan">VLAN ID</a></th>
             <th scope="col" class="num">TX Mbps</th>
             <th scope="col" class="num">RX Mbps</th>
-            <th scope="col" class="num" data-i18n="d_txbad">TX errors</th>
-            <th scope="col" class="num" data-i18n="d_rxbad">RX errors</th>
             <th scope="col"><a href="#stp" data-i18n="d_stp">STP state</a></th>
             <th scope="col"><a href="#lag" data-i18n="nav_lag">LAG</a></th>
           </tr></thead>

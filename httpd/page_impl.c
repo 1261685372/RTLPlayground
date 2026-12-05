@@ -1210,7 +1210,7 @@ void send_ports(void)
 }
 
 
-void send_traffic(void)
+void send_traffic(bool include_errors)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("sending port counters\n");
@@ -1228,9 +1228,11 @@ void send_traffic(void)
 		str_code_to_html("\"," JSONQUOTE("txG") ":\"0x");
 		counter_to_html();
 
-		str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
-		STAT_GET(STAT_COUNTER_ERR_PKTS, i);
-		reg_to_html(RTL837X_STAT_V_LOW);	// 32 bit Tx Packet errors
+		if (include_errors) {
+			str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
+			STAT_GET(STAT_COUNTER_ERR_PKTS, i);
+			reg_to_html(RTL837X_STAT_V_LOW);	// 32 bit Tx Packet errors
+		}
 
 		str_code_to_html("\"," JSONQUOTE("rxG") ":\"0x");
 		STAT_GET(STAT_COUNTER_RX_PKTS, i);
@@ -1244,9 +1246,11 @@ void send_traffic(void)
 		STAT_GET(STAT_COUNTER_RX_OCTETS, i);
 		counter_to_html();
 
-		str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
-		STAT_GET(STAT_COUNTER_ERR_PKTS, i);
-		reg_to_html(RTL837X_STAT_V_HIGH);	// 32bit RX packet errors
+		if (include_errors) {
+			str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
+			STAT_GET(STAT_COUNTER_ERR_PKTS, i);
+			reg_to_html(RTL837X_STAT_V_HIGH);	// 32bit RX packet errors
+		}
 
 		str_code_to_html("\"," JSONQUOTE("macs") ":\"0x");
 		reg_to_html(RTL837X_L2_LRN_PORT_CONSTRT_CNT + (i << 2));

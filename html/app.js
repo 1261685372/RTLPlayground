@@ -134,6 +134,7 @@ var LANG = {
         d_system: "Device information",
         d_ports: "Port information",
         d_stp: "STP state",
+        d_poe: "PoE status",
         d_txbad: "TX bad",
         d_rxbad: "RX bad",
         i_host: "Hostname",
@@ -644,6 +645,7 @@ var LANG = {
         d_system: "设备信息",
         d_ports: "端口信息",
         d_stp: "生成树状态",
+        d_poe: "PoE 状态",
         d_txbad: "TX 错误",
         d_rxbad: "RX 错误",
         i_host: "主机名",
@@ -1648,9 +1650,10 @@ function byPort(a) {
 var statusRequest;
 function pollStatus() {
     if (statusRequest) return statusRequest;
+    var summary = curTab === "dash" && S.detail == null && S.tip == null;
     statusRequest = Promise.all([
         getJSON("/ports.json"),
-        getJSON("/traffic.json")
+        getJSON(summary ? "/traffic.json?errors=0" : "/traffic.json")
     ]).then(function([s,t]) {
         byPort(s);
         var traffic = new Map(t.map(function(p) { return [p.port, p]; }));
@@ -1891,6 +1894,7 @@ function portDetail(i) {
     if (!S.ports[i]) return;
     modal(t("c_port") + " " + (i + 1), detailTable(S.ports[i]));
     S.detail = i;
+    if (S.ports[i].txB == null) pollStatus().catch(function() {});
 }
 
 /* "0x00015180" seconds -> "1 d 00:00:00" in the page language */
@@ -2040,7 +2044,7 @@ function dashStatus() {
         tb.innerHTML = "";
         S.ports.forEach(function() {
             var tr = tb.insertRow();
-            for (var c = 0; c < 9; c++) tr.insertCell().className = c >= 3 && c < 7 ? "num" : "";
+            for (var c = 0; c < 8; c++) tr.insertCell().className = c === 4 || c === 5 ? "num" : "";
         });
     }
     S.ports.forEach(function(p, i) {
@@ -2048,15 +2052,14 @@ function dashStatus() {
         var rt = p.link && S.rates[p.port - 1] || {};
         cells[0].textContent = portLabel(p);
         cells[1].innerHTML = linkBadge(p);
-        cells[2].textContent = dashVlans[p.port] || "-";
-        cells[3].textContent = rt.txMbps == null ? "-" : rt.txMbps.toFixed(3);
-        cells[4].textContent = rt.rxMbps == null ? "-" : rt.rxMbps.toFixed(3);
-        cells[3].title = rt.tx == null ? "" : fmtPps(rt.tx) + " pps";
-        cells[4].title = rt.rx == null ? "" : fmtPps(rt.rx) + " pps";
-        cells[5].textContent = counterText(p.txB);
-        cells[6].textContent = counterText(p.rxB);
-        cells[7].textContent = dashStp[p.port] || "-";
-        cells[8].textContent = dashLags[p.port] || "-";
+        cells[2].textContent = "-";
+        cells[3].textContent = dashVlans[p.port] || "-";
+        cells[4].textContent = rt.txMbps == null ? "-" : rt.txMbps.toFixed(3);
+        cells[5].textContent = rt.rxMbps == null ? "-" : rt.rxMbps.toFixed(3);
+        cells[4].title = rt.tx == null ? "" : fmtPps(rt.tx) + " pps";
+        cells[5].title = rt.rx == null ? "" : fmtPps(rt.rx) + " pps";
+        cells[6].textContent = dashStp[p.port] || "-";
+        cells[7].textContent = dashLags[p.port] || "-";
     });
 }
 
