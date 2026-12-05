@@ -213,16 +213,16 @@ void send_isolation(void) { }
 void send_eee(void) { }
 void send_l2(uint16_t idx) { (void)idx; }
 void send_ping(void) __reentrant { }
-void send_cabletest(void) { }
+void send_cabletest(void) __banked { }
 void send_sfp_modules(void) { }
 void send_dhcp_bindings(void) { }
 void l2_delete(uint16_t idx) { (void)idx; }
 void send_mirror(void) { }
-void send_config(void) { }
+void send_config(void) __banked { }
 #ifndef TEST_REAL_SNMP
 void snmp_export_config(void) { }
 #endif
-void send_cmd_log(void) { }
+void send_cmd_log(void) __banked { }
 void send_lag(void) { }
 void send_stp(void) { }
 void send_stp_counters(void) { }

@@ -18,6 +18,7 @@ void json_add_array_uint_item(uint8_t x);
 void char_to_html(char c);
 
 void itoa16_html(uint16_t v);
+void itoa16_html_banked(uint16_t v) __banked;
 
 bool send_counters(uint8_t phys_port);
 void send_ports(void);
@@ -29,14 +30,14 @@ void send_storm(void);
 void send_eee(void);
 void send_l2(uint16_t idx);
 void send_ping(void) __reentrant;
-void send_cabletest(void);
+void send_cabletest(void) __banked;
 void send_sfp_modules(void);
 void send_dhcp_bindings(void);
 void l2_delete(uint16_t idx);
 void send_mirror(void);
 void send_isolation(void);
-void send_config(void);
-void send_cmd_log(void);
+void send_config(void) __banked;
+void send_cmd_log(void) __banked;
 void send_lag(void);
 void send_stp(void) __banked;
 void send_lldp(void);

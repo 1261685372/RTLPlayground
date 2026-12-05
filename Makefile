@@ -283,6 +283,7 @@ SRCS += \
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
+	httpd/page_maintenance.c \
 	httpd/page_acl.c \
 	httpd/html_out.c \
 	httpd/sessions.c \
