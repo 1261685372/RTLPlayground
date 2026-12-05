@@ -9,6 +9,7 @@
 #include "timer.h"
 #include "sessions.h"
 #include "html_data.h"
+#include "snmp.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -978,12 +979,7 @@ newdata:
 		uint16_t body_off = 0;
 		// Mark end of request header with \0
 		p[uip_len] = 0;
-#ifdef DEBUG
-		while (*p)
-			dbg_char(*p++);
-		dbg_char('\n');
-#endif
-		p = uip_appdata;
+
 		if (s->tstate != TSTATE_MULTIPART && s->tstate != TSTATE_POSTBODY) {
 			if (s->tstate != TSTATE_HEADER)
 				pre_acc = 0;
@@ -1101,6 +1097,8 @@ newdata:
 				send_stp_counters();
 			} else if (is_word(q, "/vlanlist.json")) {
 				send_vlanlist();
+			} else if (is_word(q, "/snmp_config")) {
+				snmp_export_config();
 			} else if (is_word(q, "/config")) {
 				send_config();
 			} else if (is_word(q, "/cmd_log")) {

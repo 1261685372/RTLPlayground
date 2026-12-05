@@ -219,6 +219,9 @@ void send_dhcp_bindings(void) { }
 void l2_delete(uint16_t idx) { (void)idx; }
 void send_mirror(void) { }
 void send_config(void) { }
+#ifndef TEST_REAL_SNMP
+void snmp_export_config(void) { }
+#endif
 void send_cmd_log(void) { }
 void send_lag(void) { }
 void send_stp(void) { }
@@ -936,6 +939,7 @@ static void put_udp(uint16_t total_len)
 	UDPH->destipaddr[0] = hton16(0x0a00); UDPH->destipaddr[1] = hton16(0x0001);
 	UDPH->srcport = hton16(40000);
 	UDPH->destport = hton16(5353);
+	UDPH->udplen = hton16(12);
 	uip_len = UIP_LLH_LEN + 20 + 8 + 4;
 }
 

@@ -23,6 +23,7 @@
 #include "rtl837x_bandwidth.h"
 #include "rtl837x_lldp.h"
 #include "rtl837x_dot1x.h"
+#include "snmp.h"
 #include "eapol.h"
 #include "radius.h"
 #include "rtl837x_storm.h"
@@ -2283,7 +2284,6 @@ void cmd_tokenize(void) __banked
 {
 #ifdef DEBUG
 	print_string("Tokenizing command\n");
-	print_string_x(&cmd_buffer[0]);
 	write_char('<'); write_char('\n');
 #endif
 	err_status = ERR_OK;
@@ -2369,7 +2369,6 @@ void cmd_parser(void) __banked
 #ifdef DEBUG
 	print_long(ticks);
 	print_string("Parsing command\n");
-	print_string_x(&cmd_buffer[0]);
 	write_char('<'); write_char('\n');
 	print_string("CMD-words: ");
 	print_byte(cmd_words_len); write_char(' ');
@@ -2645,6 +2644,9 @@ void cmd_parser(void) __banked
 			parse_ingress();
 		} else if (cmd_compare(0, "session")) {
 			parse_session();
+		} else if (cmd_compare(0, "snmp")) {
+			if (!snmp_command())
+				cmd_error("SNMP: use show, off, manager <IPv4/CIDR>, community <text>, or on after configuring both\n");
 		} else if (cmd_compare(0, "dot1x")) {
 			if (cmd_compare(1, "on")) {
 				dot1x_enable(true);
@@ -2691,7 +2693,8 @@ void cmd_parser(void) __banked
 
 
 		if (save_cmd && cmd_words_len && err_status == ERR_OK &&
-		    !(cmd_words_len == 1 && cmd_compare(0, "led"))) {
+		    !(cmd_words_len == 1 && cmd_compare(0, "led")) &&
+		    !cmd_compare(0, "snmp")) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];
 			do {
@@ -2748,9 +2751,7 @@ void execute_config(void) __banked
 		do {
 			if (cmd_idx >= (CMD_BUF_SIZE - 1)) {
 				cmd_buffer[cmd_idx] = NUL;
-				print_string("ERROR: Command too long, skipped: ");
-				print_string_x(cmd_buffer);
-				write_char('\n');
+				print_string("ERROR: Command too long, skipped\n");
 				cmd_idx = 0;
 				skipping = 1;
 			}
@@ -2816,9 +2817,7 @@ void execute_commands(__xdata uint8_t *p) __banked {
 				cmd_buffer[cmd_idx++] = *p;
 			} else {
 				cmd_buffer[CMD_BUF_SIZE - 1] = NUL;
-				print_string("ERROR: Command too long: ");
-				print_string_x(cmd_buffer);
-				write_char('\n');
+				print_string("ERROR: Command too long\n");
 				err_status = ERR_CMD_TOO_LONG;
 				return;
 			}

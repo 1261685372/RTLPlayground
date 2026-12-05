@@ -57,6 +57,7 @@ extern __xdata char sfp_module_serial[2][17];
 extern __xdata uint8_t sfp_options[2];
 
 #include "rtl837x_dot1x.h"
+#include "snmp.h"
 extern __xdata uint16_t lldp_logical_port_status;
 extern __xdata bool lldp_enabled;
 
@@ -322,6 +323,18 @@ void send_basic_info(void)
 			char_to_html(',');
 		first = false;
 		itoa_html(physical);
+	}
+	str_code_to_html("],\"snmp\":[");
+	{
+		static __xdata uint8_t status[SNMP_STATUS_SIZE];
+		uint8_t i;
+
+		snmp_get_status(status);
+		for (i = 0; i < SNMP_STATUS_SIZE; i++) {
+			if (i)
+				char_to_html(',');
+			itoa_html(status[i]);
+		}
 	}
 	str_code_to_html("]}");
 }

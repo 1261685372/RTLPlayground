@@ -403,6 +403,25 @@ var LANG = {
         sy_console: "Console",
         sy_cmd: "CLI command...",
         sy_send: "Send",
+        snmp_agent: "SNMP agent",
+        snmp_enabled: "Enabled",
+        snmp_disabled: "Disabled",
+        snmp_manager: "Allowed manager",
+        snmp_manager_note: "Enter the manager IP or network in CIDR notation. Use /32 for a single host.",
+        snmp_community: "Community",
+        snmp_community_set: "Leave blank to keep the current community.",
+        snmp_community_unset: "Set a community to enable SNMP.",
+        snmp_protocol: "Protocol",
+        snmp_access: "Access",
+        snmp_read_only: "Read-only",
+        snmp_udp_port: "UDP port",
+        snmp_save_note: "Use Save to flash to keep these settings after reboot.",
+        snmp_invalid_community: "Enter 1–32 printable ASCII characters with no spaces.",
+        snmp_invalid_manager: "Enter a valid manager IPv4 address or network with a CIDR prefix from /1 to /32.",
+        snmp_apply_failed: "Some SNMP settings could not be applied. Check the current status before trying again.",
+        snmp_apply_refresh_failed: "Could not refresh SNMP status after applying changes.",
+        snmp_refresh_failed: "Could not refresh SNMP status.",
+        snmp_edit_community: "Change the community in the SNMP settings.",
         sy_startup: "Startup configuration",
         sy_replayed: "replayed on every boot",
         sy_reload: "Reload from flash",
@@ -893,6 +912,25 @@ var LANG = {
         sy_console: "控制台",
         sy_cmd: "CLI 命令...",
         sy_send: "发送",
+        snmp_agent: "SNMP 代理",
+        snmp_enabled: "已启用",
+        snmp_disabled: "已停用",
+        snmp_manager: "允许的管理端",
+        snmp_manager_note: "请输入 CIDR 格式的管理端 IP 地址或网段。单台主机请使用 /32。",
+        snmp_community: "团体名",
+        snmp_community_set: "留空可保留当前团体名。",
+        snmp_community_unset: "请设置团体名以启用 SNMP。",
+        snmp_protocol: "协议",
+        snmp_access: "访问权限",
+        snmp_read_only: "只读",
+        snmp_udp_port: "UDP 端口",
+        snmp_save_note: "点击「保存到闪存」可在重启后保留这些设置。",
+        snmp_invalid_community: "请输入 1–32 个可打印的 ASCII 字符，且不含空格。",
+        snmp_invalid_manager: "请输入有效的管理端 IPv4 地址或网段，CIDR 前缀长度为 /1 至 /32。",
+        snmp_apply_failed: "部分 SNMP 设置未能应用。请查看当前状态后重试。",
+        snmp_apply_refresh_failed: "应用更改后无法刷新 SNMP 状态。",
+        snmp_refresh_failed: "无法刷新 SNMP 状态。",
+        snmp_edit_community: "请在 SNMP 设置中修改团体名。",
         sy_startup: "启动配置",
         sy_replayed: "每次启动时重新执行",
         sy_reload: "从 Flash 重新读取",
@@ -1185,6 +1223,8 @@ var CONF_CMDS = [
     /^port\s+\d{1,2}\s+dot1x\s+action\s+(drop|guest)$/,
     /^port\s+\d{1,2}\s+dot1x\s+mab\s+(on|off)$/,
     /^dot1x\s+(on|off)$/,
+    /^snmp\s+(on|off)$/, /^snmp\s+community\s+[!-~]{1,32}$/,
+    /^snmp\s+manager\s+(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/,
     /^dot1x\s+guest\s+\d{1,4}$/,
     /^dot1x\s+server\s+\d{1,3}(\.\d{1,3}){3}(\s+\d{1,5})?$/,
     /^dot1x\s+secret\s+\S+$/,
@@ -1231,23 +1271,24 @@ function setDirty(d) {
 }
 
 function postCmd(cmd, quiet) {
+    var label = redactSnmp(cmd);
     return api("/cmd", {
         method: "POST",
         body: cmd
     }).then(function(r) {
         if (!r.ok) throw new Error(((r.body || "").split("\n")[0]) || t("t_rejected", {
-            c: cmd
+            c: label
         }));
         if (cmd.split("\n").some(function(l) {
                 return isConfCmd(l.trim())
             })) setDirty(true);
         if (!quiet) toast(t("t_applied", {
-            c: cmd
+            c: label
         }), "ok");
         return r;
     }, function(e) {
         toast(e.message || t("t_failed", {
-            c: cmd
+            c: label
         }), "err");
         throw e;
     });
@@ -1901,10 +1942,78 @@ function renderInfo() {
     $("fver").textContent = firmwareVersion ? "RTLPlayground " + firmwareVersion : "";
 }
 
+var snmpPending=false,snmpEdited=false;
+function snmpManagerCIDR(s){
+  var prefix=0;
+  s.slice(6,10).forEach(function(n){while(n){prefix+=n&1;n>>>=1}});
+  return prefix?s.slice(2,6).join(".")+"/"+prefix:"";
+}
+function renderSnmp(s){
+  var supported=Array.isArray(s)&&s.length===10;
+  $("sy-snmp").style.display=supported?"":"none";
+  if(!supported)return;
+  $("sy-snmp-enabled").textContent=t(s[0] ? "snmp_enabled" : "snmp_disabled");
+  $("sy-snmp-community").textContent=t(s[1] ? "snmp_community_set" : "snmp_community_unset");
+  if(!snmpEdited&&!snmpPending){
+    $("sy-snmp-toggle").checked=!!s[0];
+    $("sy-snmp-manager").value=snmpManagerCIDR(s);
+  }
+  ["toggle","manager","secret","apply","refresh"].forEach(function(id){$("sy-snmp-"+id).disabled=snmpPending});
+  $("saveBtn").disabled=snmpPending;
+}
+function snmpManagerValue(value){
+  var m=value.match(/^((?:\d{1,3}\.){3}\d{1,3})\/(\d{1,2})$/);
+  if(!m||!okIp(m[1])||+m[2]<1||+m[2]>32)return null;
+  var a=m[1].split(".").map(Number),bits=+m[2];
+  if(!a[0]||a[0]===127||a[0]>=224)return null;
+  a=a.map(function(n){var b=Math.min(bits,8);bits-=b;return n&(b?256-(1<<(8-b)):0)});
+  if(!a[0]||a[0]===127||a[0]>=224)return null;
+  return a.join(".")+"/"+(+m[2]);
+}
+function snmpApply(){
+  if(snmpPending)return Promise.resolve();
+  var s=S.info.snmp;
+  if(!Array.isArray(s)||s.length!==10)return Promise.resolve();
+  var community=$("sy-snmp-secret").value,raw=$("sy-snmp-manager").value.trim(),enabled=$("sy-snmp-toggle").checked;
+  if(!s[1]&&!community&&!raw&&!enabled)return Promise.resolve();
+  if((community&&!/^[!-~]{1,32}$/.test(community))||(!community&&!s[1])){
+    toast(t("snmp_invalid_community"),"err");return Promise.resolve();
+  }
+  var manager=snmpManagerValue(raw);
+  if(!manager){toast(t("snmp_invalid_manager"),"err");return Promise.resolve();}
+  var cmds=[],changed=community||manager!==snmpManagerCIDR(s);
+  if(changed){
+    cmds.push("snmp off");
+    if(manager!==snmpManagerCIDR(s))cmds.push("snmp manager "+manager);
+    if(community)cmds.push("snmp community "+community);
+  }
+  if(enabled&&(changed||!s[0]))cmds.push("snmp on");
+  else if(!enabled&&s[0]&&!changed)cmds.push("snmp off");
+  if(!cmds.length)return Promise.resolve();
+  snmpPending=true;snmpEdited=true;renderSnmp(s);
+  return postCmds(cmds).then(function(){
+    snmpEdited=false;$("sy-snmp-secret").value="";
+  }).catch(function(){
+    snmpEdited=false;
+    toast(t("snmp_apply_failed"),"err");
+  }).then(pollInfo).catch(function(){
+    toast(t("snmp_apply_refresh_failed"),"err");
+  }).then(function(){snmpPending=false;renderSnmp(S.info.snmp)});
+}
+["manager","secret"].forEach(function(id){$("sy-snmp-"+id).addEventListener("input",function(){snmpEdited=true})});
+$("sy-snmp-toggle").addEventListener("change",function(){snmpEdited=true});
+$("sy-snmp-apply").addEventListener("click",snmpApply);
+$("sy-snmp-refresh").addEventListener("click",function(){
+  if(snmpPending)return;
+  snmpEdited=false;$("sy-snmp-secret").value="";
+  return pollInfo().catch(function(){toast(t("snmp_refresh_failed"),"err")});
+});
+
 function pollInfo() {
     return getJSON("/information.json").then(function(j) {
         S.info = j;
-        renderInfo()
+        renderInfo();
+        renderSnmp(j.snmp);
     });
 }
 
@@ -4488,16 +4597,17 @@ function sysConsole() {
         body: c
     }).then(function(r) {
         var body = r.body.replace(/\s+$/, "");
-        out.textContent += "> " + c + "\n";
+        out.textContent += "> " + redactSnmp(c) + "\n";
         if (body) out.textContent += body + "\n";
         else out.textContent += (r.ok ? "OK" : "ERROR " + r.status) + "\n";
         if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
         out.scrollTop = out.scrollHeight;
         if (r.ok && isConfCmd(c)) setDirty(true);
     }).catch(function(e) {
-        out.textContent += "> " + c + "\n" + e + "\n"
+        out.textContent += "> " + redactSnmp(c) + "\n" + e + "\n"
     });
     $("sy-cmd").value = "";
+    $("sy-cmd").type = "text";
 }
 $("sy-reboot").addEventListener("click", function() {
     confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
@@ -4506,10 +4616,35 @@ $("sy-reboot").addEventListener("click", function() {
     });
 });
 
+var cfgHidden=[];
+function maskConfig(txt){
+  var hidden=[];
+  var text=txt.replace(/\r\n?/g,"\n").replace(/^[ \t]*snmp[ \t]+community[ \t]+[^\r\n]*$/gim,function(line){
+    hidden.push(line);return "snmp community [***:"+hidden.length+"]";
+  });
+  return {text:text,hidden:hidden};
+}
+function unmaskConfig(txt,hidden){
+  return txt.replace(/\r\n?/g,"\n").replace(/^[ \t]*snmp[ \t]+community(?:[ \t]+[^\r\n]*)?$/gim,function(line){
+    var m=line.match(/^snmp community \[\*\*\*:(\d+)\]$/);
+    if(!m||!hidden[+m[1]-1])throw new Error(t("snmp_edit_community"));
+    return hidden[+m[1]-1];
+  });
+}
+function setConfigEditor(txt){
+  var masked=maskConfig(txt);cfgHidden=masked.hidden;$("cfgedit").value=masked.text;
+}
+function redactSnmp(txt){
+  return txt.replace(/\r\n?/g,"\n").replace(/(^|\n)([ \t]*(?:>[ \t]*)?snmp[ \t]+community)(?:[ \t]+[^\r\n]*)?/gi,"$1$2 [***]");
+}
+$("sy-cmd").addEventListener("input",function(){
+  this.type=/^[ \t]*snmp[ \t]+community(?:[ \t]|$)/i.test(this.value)?"password":"text";
+});
+
 function cfgReload() {
     return getText("/config").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "");
-        $("cfgedit").value = x;
+        setConfigEditor(x);
         cfgBytes();
         cfgParseKnown(x);
         return x;
@@ -4539,7 +4674,11 @@ function cfgBytes() {
 $("cfgedit").addEventListener("input", cfgBytes);
 $("cfgreload").addEventListener("click", cfgReload);
 $("cfgwrite").addEventListener("click", function() {
-    writeConfig($("cfgedit").value, t("cw_title"));
+    try {
+        writeConfig(unmaskConfig($("cfgedit").value, cfgHidden), t("cw_title"));
+    } catch (e) {
+        toast(e.message, "err");
+    }
 });
 var ntpBase = null,
     ntpTimer = null;
@@ -4837,19 +4976,27 @@ function writeConfig(txt, title, fromLog, detail) {
         placeholder: t("cw_empty"),
         style: "min-height:45vh"
     });
-    ed.value = txt.replace(/\r\n/g, "\n");
+    var masked = maskConfig(txt);
+    ed.value = masked.text;
     var ok = h("button", {
         class: "ctl pri",
         text: t("sy_write"),
         onclick: function() {
             closeModal();
-            doWriteConfig(cfgText(ed.value), fromLog)
+            doWriteConfig(cfgText(unmaskConfig(ed.value, masked.hidden)), fromLog);
         }
     });
 
     function refresh() {
-        var v = cfgText(ed.value),
-            bytes = new Blob([v]).size,
+        var v;
+        try {
+            v = cfgText(unmaskConfig(ed.value, masked.hidden));
+        } catch (e) {
+            ok.disabled = true;
+            warn.textContent = e.message;
+            return;
+        }
+        var bytes = new Blob([v]).size,
             long = cfgLongLine(v);
         var unknown = v.split("\n").filter(function(l) {
             return l.trim() && !isConfCmd(l.trim().replace(/\s+/g, " "))
@@ -4859,7 +5006,7 @@ function writeConfig(txt, title, fromLog, detail) {
         });
         ok.disabled = bytes > 4095 || !!long;
         warn.style.color = ok.disabled ? "var(--bad)" : "var(--warn)";
-        warn.textContent = bytes > 4095 ? t("cw_toolarge") : long ? t("cw_longline", long) : (unknown.length ? t("cw_unknown") + unknown.join(" | ") : "");
+        warn.textContent = bytes > 4095 ? t("cw_toolarge") : long ? t("cw_longline", long) : (unknown.length ? t("cw_unknown") + redactSnmp(unknown.join("\n")).replace(/\n/g, " | ") : "");
     }
     ed.addEventListener("input", refresh);
     refresh();
@@ -4902,7 +5049,7 @@ function doWriteConfig(txt, fromLog) {
         });
     }).then(function(cleared) {
         if (cleared) setDirty(false);
-        $("cfgedit").value = txt;
+        setConfigEditor(txt);
         cfgBytes();
         cfgParseKnown(txt);
         toast(t("cw_saved"), "ok");
@@ -4911,15 +5058,20 @@ function doWriteConfig(txt, fromLog) {
     });
 }
 function saveRunningConfig(mac, networkCommands) {
+    if (snmpPending) return;
     toast(t("cw_collect"));
     Promise.all([
         getText("/config"),
         getText("/cmd_log"),
+        getText("/snmp_config"),
     ]).then(function(r) {
         var cur = r[0].replace(/\0[\s\S]*$/, "").split(/\r?\n/).map(function(l) {
             return l.trim().replace(/\s+/g, " ")
         }).filter(Boolean);
         var merged = mergeConf(cur, [r[1].replace(/\0[\s\S]*$/, "")]);
+        merged = merged.filter(function(line) {
+            return !/^snmp\s+(community|manager|changed|on|off)(\s|$)/.test(line);
+        }).concat(r[2].trim().split(/\r?\n/).filter(Boolean));
         if (mac === "") merged = merged.filter(function(line) { return !/^mac\b/.test(line); });
         else if (mac) merged = mergeConf(merged, ["mac " + mac]);
         if (networkCommands) merged = mergeConf(merged, networkCommands);

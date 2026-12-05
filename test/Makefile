@@ -45,7 +45,9 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_uip_split \
         $(BUILDDIR)/test_md5 \
         $(BUILDDIR)/test_radius \
-        $(BUILDDIR)/test_eapol
+        $(BUILDDIR)/test_eapol \
+        $(BUILDDIR)/test_snmp \
+        $(BUILDDIR)/test_snmp_hw
 
 # The table tests link the register mock and one environment file; stub/
 # stands in for the two headers a firmware build generates.
@@ -141,6 +143,16 @@ $(BUILDDIR)/test_ping: test_ping.c $(SRCROOT)/ping.c $(SRCROOT)/ping.h $(SRCROOT
 
 $(BUILDDIR)/test_wol: test_wol.c $(SRCROOT)/wol.c $(SRCROOT)/wol.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
+
+SNMP_ENV = $(SRCROOT)/snmp.c $(SRCROOT)/snmp_control.c $(SRCROOT)/httpd/httpd.c \
+           $(SRCROOT)/httpd/sessions.c $(SRCROOT)/uip/uip.c $(SRCROOT)/uip/uip_arp.c \
+           $(SRCROOT)/dhcp.c $(SRCROOT)/timer.c
+$(BUILDDIR)/test_snmp: test_snmp.c test_httpd_tx.c snmp_setup.h snmp_wire_fixtures.h $(SNMP_ENV) | $(BUILDDIR)
+	$(CC) $(CFLAGS) -DMACHINE_MAX_PORT=8 -DSNMP_TEST_NINE -ffunction-sections -fdata-sections \
+		test_snmp.c $(SNMP_ENV) -o $@ $(LDFLAGS) -Wl,--gc-sections
+
+$(BUILDDIR)/test_snmp_hw: test_snmp_hw.c $(SRCROOT)/snmp_hw.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
 
 run: $(TESTS)
 	@fail=0; for t in $(TESTS); do \

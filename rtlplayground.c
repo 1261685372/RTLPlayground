@@ -23,6 +23,7 @@
 #include "rtl837x_serdes.h"
 #include "rtl837x_dot1x.h"
 #include "eapol.h"
+#include "snmp.h"
 #include "dhcp.h"
 #include "cmd_parser.h"
 #include "cmd_editor.h"
@@ -110,6 +111,11 @@ __code const uint8_t netmask[] = { 255, 255, 255, 0};
 __xdata struct uip_eth_addr uip_ethaddr;
 
 volatile __xdata uint32_t ticks;
+extern volatile __xdata uint32_t snmp_uptime;
+
+#if SYS_TICK_HZ != 200
+#error "SNMP centisecond clock requires a 200 Hz system tick"
+#endif
 __xdata uint8_t arp_age_secs;
 extern __xdata struct dhcp_state dhcp_state;
 
@@ -218,6 +224,8 @@ void isr_timer0(void) __interrupt(1)
 void isr_timer2(void) __interrupt(5)
 {
 	ticks++;
+	if (!(ticks & 1))
+		snmp_uptime++;
 	tick_pending = 1;
 
 	// Clear TF2 & EXF2 by software
@@ -1825,6 +1833,7 @@ void main(void)
 	httpd_init();
 	lldp_init();
 	dot1x_init();
+	snmp_init();
 
 	management_vlan = 1; // Default management VLAN is 1
 

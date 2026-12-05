@@ -1238,8 +1238,7 @@ uip_process(u8_t flag) __banked
     UIP_LOG("udp: too short.");
     goto drop;
   }
-  if(UDPBUF->destport == HTONS(DHCPC_SERVER_PORT) &&
-     HTONS(UDPBUF->udplen) != uip_len - UIP_IPH_LEN) {
+  if(HTONS(UDPBUF->udplen) != uip_len - UIP_IPH_LEN) {
     goto drop;
   }
 #if UIP_UDP_CHECKSUMS
@@ -1313,11 +1312,19 @@ uip_process(u8_t flag) __banked
   UDPBUF->udplen = HTONS(uip_slen + UIP_UDPH_LEN);
   UDPBUF->udpchksum = 0;
 
-  BUF->srcport  = uip_udp_conn->lport;
-  BUF->destport = uip_udp_conn->rport;
-
+  if(uip_udp_conn->rport == 0) {
+    /* Reply only to the current datagram on a wildcard socket. */
+    if(!(uip_flags & UIP_NEWDATA) || UDPBUF->srcport == 0) {
+      goto drop;
+    }
+    BUF->destport = UDPBUF->srcport;
+    uip_ipaddr_copy(BUF->destipaddr, BUF->srcipaddr);
+  } else {
+    BUF->destport = uip_udp_conn->rport;
+    uip_ipaddr_copy(BUF->destipaddr, uip_udp_conn->ripaddr);
+  }
+  BUF->srcport = uip_udp_conn->lport;
   uip_ipaddr_copy(BUF->srcipaddr, uip_hostaddr);
-  uip_ipaddr_copy(BUF->destipaddr, uip_udp_conn->ripaddr);
   /* A DHCP renewal can send one unicast reply from the broadcast socket. */
   if(uip_udp_conn->lport == HTONS(DHCPC_SERVER_PORT)) {
     uip_udp_conn->ripaddr[0] = uip_udp_conn->ripaddr[1] = 0xffff;

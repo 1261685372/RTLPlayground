@@ -5,6 +5,7 @@
  * Buffers keep their firmware sizes so AddressSanitizer sees the same bounds
  * the 8051 has.
  */
+#include "snmp.h"
 #include <stdint.h>
 #include <stdio.h>
 
@@ -172,3 +173,4 @@ uint8_t  lacp_agg_sys[LACP_NUM_LAGS][MAC_ADDR_LEN];
 uint8_t  lacp_agg_valid[LACP_NUM_LAGS];
 uint16_t lacp_members_last[LACP_NUM_LAGS];
 __attribute__((weak)) void dot1x_to_html(void) {}
+void snmp_get_status(uint8_t *status) { memset(status, 0, SNMP_STATUS_SIZE); }
