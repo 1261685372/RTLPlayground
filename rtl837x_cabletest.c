@@ -9,9 +9,6 @@
 #include "timer.h"
 #include "cmd_parser.h"
 
-#pragma codeseg BANK3
-#pragma constseg BANK3
-
 #define RTCT_CTRL		0xa422
 #define RTCT_CTRL_START		0x00f1
 #define RTCT_CTRL_DONE		0x8000
