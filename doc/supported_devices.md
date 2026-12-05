@@ -8,6 +8,7 @@ The following devices have been tested and are fully working:
 | Davuaz   | Da-K6501W       | No      | [PCB-K0501W-V2.0](devices/PCB-K0501W-V2.0.md)                                         |       | 5 + 1 |
 | DOTX     | DX-1009N        | No      | [PCB-SWTG118AS-V1.0-11430](devices/PCB-SWTG118AS-V1.0-11430.md)                       | 0.5M  | 8 + 1 |
 |          | ZX-SWTG018AS    | No      | [PCB-SWTG118AS-V1.0-11430](devices/PCB-SWTG118AS-V1.0-11430.md)                       | 256 KiB factory, 4 MiB tested | 8 + 1 |
+| FOXNEO   | FNS-1200        | No      | [PCB-K0402W-V3.0](devices/PCB-K0402W-V3.0.md)                                         | 2M    | 4 + 2 |
 | FOXNEO   | FNS-1200P       | No      | [PCB-K0402W-U13-V2.0](devices/PCB-K0402W-U13-V2.0.md)                                 | 2M    | 4 + 2 |
 | Goalake  | IG108           | No      | [PB-2132](devices/PB-2132.md)                                                         | 4M    | 8 + 1 |
 | Goalake  | IG204           | No      | [PB-2131](devices/PB-2131.md)                                                         | 4M    | 4 + 2 |
