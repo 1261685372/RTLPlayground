@@ -4,6 +4,11 @@ RTL8372-based 4×2.5G + 2×SFP+ unmanaged switch.
 
 Using SPI clamp in-board is the only method for initial installation.
 
+### Brands
+
+- **Hisource Hi-K0402WS V2**
+- **DQ-SH1204** — Shares the `PCB-K0402W-V2.0` / `DIP-K0402WS-V2.0` PCB with the Hisource Hi-K0402WS V2. Build with `make MACHINE=DQ_SH1204`. Verified on hardware: all four 2.5GBASE-T RJ45 ports, port LEDs, WebUI, and saving configuration to flash; both SFP+ ports have not yet been tested on this variant.
+
 ### Label specifications
 
 - **Manufacturer**: HISOURCE
