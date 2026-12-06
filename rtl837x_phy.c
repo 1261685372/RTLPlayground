@@ -161,7 +161,7 @@ void phy_config_8261(uint8_t phy) __banked
 	// Apply Serdes settings
 	uint8_t sds = phy == MAC_SDS1;
 	__code const struct phy_settings_rtl8261be * setting = (__code const struct phy_settings_rtl8261be *)machine.sds_settings[sds].sds_settings_t.ephy.settings;
-	if (setting) {
+	if (setting && !setting->preserve_serdes_polarity) {
 		uint8_t rtl8261_sds_inv = 0x00;
 		if (setting->serdes_hso_inv)
 			rtl8261_sds_inv |= RTL8261_HSO_INV;
@@ -175,6 +175,15 @@ void phy_config_8261(uint8_t phy) __banked
 
 	phy_write(phy, 0x01, 0x0000, 0x2040);  // P000008.01000000:2040
 	delay(20);
+
+	if (setting) {
+		for (__xdata uint8_t i = 0; i < setting->led_count; i++) {
+			__code const struct rtl8261be_led_mode * __xdata led = &setting->led_modes[i];
+			__xdata uint16_t reg = 0x0015 + 2 * led->index;
+			phy_write(phy, PHY_MMD30, reg, led->speeds);
+			phy_write(phy, PHY_MMD30, reg + 1, led->behavior);
+		}
+	}
 
 	// // r6330:00005555 R6330-00005555 r7b20:000003ed R7b20-000003ed
 	print_string("\r\nphy_config_8261 done\n");

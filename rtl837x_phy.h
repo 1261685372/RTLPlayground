@@ -19,9 +19,28 @@ struct phy_settings {
 	uint8_t is10g_port;
 };
 
+/* RTL8261BE MMD 30 LED mode words, separate from the RTL8261C/D LED block. */
+#define RTL8261BE_LED_10G       0x0001
+#define RTL8261BE_LED_5G        0x0004
+#define RTL8261BE_LED_2G5       0x0010
+#define RTL8261BE_LED_1G        0x0040
+#define RTL8261BE_LED_100M      0x0100
+#define RTL8261BE_LED_RX_ACT    0x0004
+#define RTL8261BE_LED_TX_ACT    0x0008
+#define RTL8261BE_LED_LINK_EN   0x0200
+
+struct rtl8261be_led_mode {
+	uint8_t index;
+	uint16_t speeds;
+	uint16_t behavior;
+};
+
 struct phy_settings_rtl8261be {
 	bool serdes_hso_inv; // Serdes Invert lane output
 	bool serdes_hsi_inv; // Serdes Invert lane input
+	bool preserve_serdes_polarity;
+	uint8_t led_count;
+	__code const struct rtl8261be_led_mode *led_modes;
 };
 
 extern __xdata struct phy_settings phy_settings;
