@@ -8,16 +8,16 @@ __code const struct machine machine = {
 	.log_to_phys_port = {NOP, NOP, NOP, 5, 1, 2, 3, 4, 6},
 	.sds_settings[0] = EPHY_RTL8221B(PHY_ADDR_RTL8221B_DEFAULT, GPIO_NA),
 	.sds_settings[1].usage = SDS_SFP,
-	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO30_ACL_BIT3_EN,
-	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO37,
+	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO50_I2C_SCL2_UART1_TX,
+	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO51_I2C_SDA2_UART1_RX,
 	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
-	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS(GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1),
+	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS(GPIO47_I2C_SDA0, GPIO46_I2C_SCL0),
 	.reset_pin = GPIO_NA,
 	.high_leds = { .mux = LED_27 | LED_29, .enable = LED_29 },
-	.port_led_set = {0, 0, 0, 1, 0, 0, 0, 0, 1},
+	.port_led_set = {0, 0, 0, 0, 0, 0, 0, 0, 1},
 	.led_sets = {
 		// Factory LED registers 0x6548/0x6540, 0x6544/0x653c and 0x6528.
-		{0x000f017fUL, LEDS_2G5 | LEDS_LINK, LEDS_1G | LEDS_LINK, 0},
+		{0x000f017fUL, LEDS_1G | LEDS_LINK, LEDS_2G5 | LEDS_LINK, 0},
 		{0x000f017fUL, LEDS_10G | LEDS_LINK, LEDS_1G | LEDS_LINK, 0},
 	},
 };
