@@ -7,6 +7,7 @@
 #include "rtl837x_port.h"
 #include "rtl837x_flash.h"
 #include "rtl837x_pins.h"
+#include "rtl837x_phy.h"
 #include "rtl837x_serdes.h"
 #include "uip.h"
 #include "html_data.h"
@@ -186,7 +187,7 @@ void send_sfp_info(uint8_t sfp)
 }
 
 
-void sfp_send_data(uint8_t slot, uint8_t reg, uint8_t len)
+static void sfp_send_data(uint8_t slot, __xdata uint8_t reg, __xdata uint8_t len)
 {
 	// maximum supported transfer size is 16 bytes
 	if (len > 16)
@@ -1029,6 +1030,49 @@ void linkspeed_to_json(uint8_t i)
 	}
 }
 
+static void send_copper_port(uint8_t port)
+{
+	int8_t sds = port_to_sds(port);
+	__bit copper_10g = sds >= 0 && machine.sds_settings[sds].usage == SDS_EPHY &&
+		get_phy_max_speed(machine.sds_settings[sds].sds_settings_t.ephy.type) == PHY_SPEED_10G;
+	if (copper_10g)
+		str_code_to_html("," JSONQUOTE("copper10G") ":true");
+	str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("enabled") ":");
+	phy_read(port, PHY_MMD31, 0xa610);
+	uint16_t w = SFR_DATA_U16;
+	bool_to_json((w >> 8) == 0x20);
+	str_code_to_html("," JSONQUOTE("adv") ":[");
+
+	if (w != 0xffff) {
+		phy_read(port, PHY_MMD_AN, PHY_ANEG_MGBASE_CTRL);
+		w = SFR_DATA_U16;
+		if (copper_10g && (w & 0x1000))
+			json_add_array_string_item(JSONQUOTE("10G"));
+		if (copper_10g && (w & 0x0100))
+			json_add_array_string_item(JSONQUOTE("5G"));
+		if (w & 0x0080)
+			json_add_array_string_item(JSONQUOTE("2.5G"));
+
+		phy_read(port, PHY_MMD31, PHY_MMD31_GBCR);
+		w = SFR_DATA_U16;
+		if (w & 0x0200)
+			json_add_array_string_item(JSONQUOTE("1G"));
+
+		phy_read(port, PHY_MMD_AN, PHY_ANEG_ADV);
+		w = SFR_DATA_U16;
+		if (w & 0x0100)
+			json_add_array_string_item(JSONQUOTE("100M-FD"));
+		if (w & 0x0080)
+			json_add_array_string_item(JSONQUOTE("100M-HD"));
+		if (w & 0x0040)
+			json_add_array_string_item(JSONQUOTE("10M-FD"));
+		if (w & 0x0020)
+			json_add_array_string_item(JSONQUOTE("10M-HD"));
+	}
+
+	char_to_html(']');
+}
+
 void send_ports(void)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
@@ -1117,33 +1161,7 @@ void send_ports(void)
 			}
 			char_to_html(']');
 		} else {
-			str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("enabled") ":");
-			phy_read(i, PHY_MMD31, 0xa610);
-			bool_to_json(SFR_DATA_8 == 0x20);
-			str_code_to_html("," JSONQUOTE("adv") ":[");
-
-			phy_read(i, PHY_MMD_AN, PHY_ANEG_MGBASE_CTRL);
-			uint16_t w = SFR_DATA_U16;
-			if(!!(w & 0x80))
-				json_add_array_string_item(JSONQUOTE("2.5G"));
-
-			phy_read(i, PHY_MMD31, PHY_MMD31_GBCR);
-			w = SFR_DATA_U16;
-			if(!!(w & 0x0200))
-				json_add_array_string_item(JSONQUOTE("1G"));
-				
-			phy_read(i, PHY_MMD_AN, PHY_ANEG_ADV);
-			w = SFR_DATA_U16;
-			if(!!(w & 0x0100))
-				json_add_array_string_item(JSONQUOTE("100M-FD"));
-			if(!!(w & 0x80))
-				json_add_array_string_item(JSONQUOTE("100M-HD"));
-			if(!!(w & 0x40))
-				json_add_array_string_item(JSONQUOTE("10M-FD"));
-			if(!!(w & 0x20))
-				json_add_array_string_item(JSONQUOTE("10M-HD"));
-
-			char_to_html(']');
+			send_copper_port(i);
 		}
 		str_code_to_html("," JSONQUOTE("mtu") ":\"0x");
 		reg_read_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) i << 8));
