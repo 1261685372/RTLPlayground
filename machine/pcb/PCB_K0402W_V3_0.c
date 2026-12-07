@@ -19,13 +19,15 @@ __code const struct machine machine = {
 	.reset_pin = GPIO30_ACL_BIT3_EN,
     .high_leds = { .mux = LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
     .port_led_set = {0, 0, 0, 1, 0, 0, 0, 0, 1},
-	.led_sets = { 
-		{/* RJ45: Amber */
-			LEDS_2G5 | LEDS_LINK | LEDS_10M | LEDS_ACT,
-			/* Green */
-			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT | LEDS_10G,
-			LEDS_1G | LEDS_LINK, 
-			0 
+	.led_sets = {
+		{ /* RJ45: LED0 = amber, LED1 = green */
+		  // On this PCB the green pad is LED1 and the amber pad is LED0, the
+		  // opposite of the older K0402W V1/V2 definitions. The previous
+		  // mapping lit green at 1G/100M and amber at 2.5G. #21
+			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
+			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
+			0,
+			0
 		}, {  /* SFP: LED0 = 10G, LED1 = 1G/2.5G */
 			LEDS_10G | LEDS_LINK | LEDS_ACT,
 			LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,

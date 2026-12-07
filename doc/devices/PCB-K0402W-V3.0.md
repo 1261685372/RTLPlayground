@@ -56,6 +56,18 @@ For the initial flash (at least with flashrom), the bin file produced by the bui
 - Both SFP ports supporting 1G, 2.5G and 10G modules 
 - LEDs
 
+### RJ45 LED colors (MIMC D4S2TX, #21)
+
+The four copper ports have an amber LED driven by `LED0` and a green LED
+driven by `LED1`; `LED2` and `LED3` do not drive pads on this PCB. This is the
+opposite of the older PCB-K0402W V1/V2 definitions, which put 2.5G on `LED0`
+and 1G/100M on `LED2`. LED set 0 now lights amber at 1G, 100M and 10M and
+green at 2.5G, both blinking with traffic. The SFP+ LED set is unchanged.
+
+The corresponding registers for LED set 0 are `0x6548 = 0x01410174`,
+`0x6544 = 0x00000000` and `0x6528 = 0x00010000`. They can be tested without
+reflashing with `regset`; a reboot restores the previous values.
+
 ### PCB overview
 
 **Board markings**  

@@ -46,6 +46,12 @@
     factory dump configured for 2.5G, does not drive a pad on this PCB. The SFP+
     LED set is unchanged. The register state was verified on hardware with
     `regset 6548 00000141`. #22
+  - MIMC D4S2TX (PCB-K0402W-V3.0): the copper port LEDs showed green at 1G/100M
+    and amber at 2.5G. On this PCB the amber pad is `LED0` and the green pad is
+    `LED1`, opposite to the older K0402W V1/V2 boards, and `LED2` does not drive
+    a visible LED. LED set 0 now lights amber at 1G, 100M and 10M on `LED0` and
+    green at 2.5G on `LED1`, both blinking with traffic. The SFP+ LED set is
+    unchanged. #21
 
 - 10G RJ45 ports (RTL8261BE)
   - On the Hasivo S600WP-4GT-2XGT-SE the ports linked but received nothing. They now receive at 1G,
