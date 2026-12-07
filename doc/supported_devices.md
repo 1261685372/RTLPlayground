@@ -118,6 +118,7 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 
 Build-verified board profiles awaiting hardware testing
 
+- [Tenda TEM2005D (10061921 V1.1)](devices/10061921-V1.1.md)
 - [Lianguo HYWS-SGT0108S V1.03](devices/2G5F_10G_V1.03.md)
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
 - [ZX-SWTG015AS (PCB-SWTG115AS-V1.0-11639)](devices/PCB-SWTG115AS-V1.0-11639.md)

@@ -190,7 +190,7 @@ void rtl837x_init(void) __banked
 			REG_SET(reg, 0xf77);
 		reg += 0x100;
 	}
-	REG_SET(reg, 0xf77);
+	REG_SET(0x1238 + CPU_LOGICAL_PORT * 0x100, 0xf77);
 
 	// r0b7c:000000d8 R0b7c-000000f8 r6040:00000030 R6040-00000031
 	reg_bit_set(0xb7c, 5);
