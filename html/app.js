@@ -519,7 +519,7 @@ var LANG = {
     },
     zh: {
         nav_dash: "仪表盘",
-        nav_ports: "端口",
+        nav_ports: "端口设置",
         nav_stp: "生成树",
         nav_stats: "统计",
         nav_vlan: "VLAN",
@@ -2046,7 +2046,7 @@ function pollInfo() {
     });
 }
 
-var dashPoe = new Map();
+var poePorts = new Map();
 var dashVlans = {};
 var dashStp = {};
 var dashLags = {};
@@ -2065,7 +2065,7 @@ function dashStatus() {
         var rt = p.link && S.rates[p.port - 1] || {};
         cells[0].textContent = portLabel(p);
         cells[1].innerHTML = linkBadge(p);
-        var poe = dashPoe.get(p.port);
+        var poe = poePorts.get(p.port);
         cells[2].textContent = poe
             ? t(!poe.valid ? "d_poe_unavailable" : poe.on ? "d_poe_on" : poe.admin ? "d_poe_waiting" : "d_poe_off")
                 + (poe.on ? " · " + (poe.v * poe.ma / 1000).toFixed(1) + " W" : "")
@@ -2124,12 +2124,12 @@ async function dashLoadVlans() {
     dashVlans = members;
 }
 
-function dashLoadPoe() {
+function loadPoePorts() {
     if (!S.info || S.info.poe !== true) return;
     return getJSON("/poe.json").then(function(ports) {
-        dashPoe = new Map(ports.map(function(port) { return [port.port, port]; }));
+        poePorts = new Map(ports.map(function(port) { return [port.port, port]; }));
     }).catch(function() {
-        dashPoe.forEach(function(port) { port.valid = false; port.on = false; });
+        poePorts.forEach(function(port) { port.valid = false; port.on = false; });
     });
 }
 
@@ -2140,7 +2140,7 @@ function dashRefresh() {
         pollInfo(), pollStatus()
     ]).then(function() {
         if (curTab === "dash")
-            return Promise.allSettled([dashPollTopology(), dashLoadVlans(), dashLoadPoe()]);
+            return Promise.allSettled([dashPollTopology(), dashLoadVlans(), loadPoePorts()]);
     }).then(function() {
         if (curTab === "dash") dashStatus();
     }).finally(function() { dashRequest = null; });
@@ -2244,6 +2244,9 @@ function buildPorts() {
             max: "16383",
             value: parseInt(p.mtu, 16),
         }));
+        var poeCell = tr.insertCell();
+        poeCell.id = "ppoe" + i;
+        poeCell.textContent = "-";
         tr.insertCell().appendChild(h("button", {
             class: "ctl",
             text: t("c_apply"),
@@ -2253,6 +2256,42 @@ function buildPorts() {
         }));
         S.mtu[i] = parseInt(p.mtu, 16);
     });
+}
+
+function renderPortPoe(p) {
+    var cell = $("ppoe" + (p.port - 1));
+    if (!cell) return;
+
+    var state = !p.isSFP && poePorts.get(p.port);
+    var toggle = cell.querySelector("input");
+    if (toggle && toggle.disabled) return;
+
+    if (!state || !state.valid) {
+        cell.textContent = state ? t("d_poe_unavailable") : "-";
+        return;
+    }
+
+    if (!toggle) {
+        toggle = h("input", {
+            type: "checkbox",
+            "aria-label": t("c_port") + " " + p.port + " PoE",
+            onchange: function() {
+                var enabled = this.checked;
+                this.disabled = true;
+                postCmd("poe port " + p.port + (enabled ? " on" : " off"), true).then(function() {
+                    var updated = poePorts.get(p.port);
+                    if (updated) updated.admin = enabled;
+                }).catch(function(err) {
+                    toast(err.message, "err");
+                }).then(loadPoePorts).finally(function() {
+                    toggle.disabled = false;
+                    renderPortPoe(p);
+                });
+            }
+        });
+        cell.replaceChildren(h("label", {class: "switch"}, [toggle, h("i")]));
+    }
+    toggle.checked = state.admin === true;
 }
 
 function portsStatus() {
@@ -2273,6 +2312,7 @@ function portsStatus() {
         var sel = $("pspd" + i),
             v = p.isSFP ? 0 : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
         if (sel && v && document.activeElement !== sel) sel.value = v;
+        renderPortPoe(p);
     });
 }
 
@@ -2310,7 +2350,10 @@ function applyPort(i) {
 }
 tabHooks.ports = {
     enter: function() {
-        needPorts(portsStatus)
+        needPorts(portsStatus);
+        pollInfo().then(loadPoePorts).then(function() {
+            if (curTab === "ports") portsStatus();
+        }).catch(function() {});
     },
     status: portsStatus,
 };
@@ -5672,7 +5715,7 @@ function startPage() {
     if (!TABS.some(function(tb) {
             return tb.id === id
         })) id = "dash";
-    if (id !== "dash") pollInfo().catch(function() {});
+    if (id !== "dash" && id !== "ports") pollInfo().catch(function() {});
     showTab(id);
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
