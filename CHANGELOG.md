@@ -36,6 +36,17 @@
 
 ## Fixed
 
+- LEDs
+  - ZX-SWTG015AS (PCB-SWTG115AS-V1.0-11639): a 1G copper link lit two LEDs, the
+    green one plus the amber one, because the board inherited the DX-1006N LED
+    set 0 where `LED0` was driven with `LEDS_LINK | LEDS_ACT` for every speed and
+    1G was additionally assigned to `LED2`. The board now has its own definition
+    that lights exactly one LED per speed and blinks it with traffic: green at
+    2.5G on `LED0`, amber at 1G, 500M, 100M and 10M on `LED2`. `LED1`, which the
+    factory dump configured for 2.5G, does not drive a pad on this PCB. The SFP+
+    LED set is unchanged. The register state was verified on hardware with
+    `regset 6548 00000141`. #22
+
 - 10G RJ45 ports (RTL8261BE)
   - On the Hasivo S600WP-4GT-2XGT-SE the ports linked but received nothing. They now receive at 1G,
     2.5G, 5G and 10G.
