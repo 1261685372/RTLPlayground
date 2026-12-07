@@ -23,7 +23,9 @@ __code const struct machine machine = {
 		{ /* RJ45: LED0 = amber, LED1 = green */
 		  // On this PCB the green pad is LED1 and the amber pad is LED0, the
 		  // opposite of the older K0402W V1/V2 definitions. The previous
-		  // mapping lit green at 1G/100M and amber at 2.5G. #21
+		  // mapping lit green at 1G/100M and amber at 2.5G. Verified on
+		  // hardware with "regset 6548 01410174", "regset 6544 0" and
+		  // "regset 6528 00010000". #21
 			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
 			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
 			0,

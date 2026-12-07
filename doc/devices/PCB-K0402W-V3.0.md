@@ -65,8 +65,10 @@ and 1G/100M on `LED2`. LED set 0 now lights amber at 1G, 100M and 10M and
 green at 2.5G, both blinking with traffic. The SFP+ LED set is unchanged.
 
 The corresponding registers for LED set 0 are `0x6548 = 0x01410174`,
-`0x6544 = 0x00000000` and `0x6528 = 0x00010000`. They can be tested without
-reflashing with `regset`; a reboot restores the previous values.
+`0x6544 = 0x00000000` and `0x6528 = 0x00010000`. They were verified on the
+reporter's hardware with `regset 6548 01410174`, `regset 6544 0` and
+`regset 6528 00010000`: 1G/100M now light amber and 2.5G lights green. A
+reboot restores the previous values.
 
 ### PCB overview
 
