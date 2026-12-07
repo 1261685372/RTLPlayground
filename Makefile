@@ -246,6 +246,7 @@ SRCS = \
 	ping.c \
 	wol.c \
 	syslog.c \
+	telnetd.c \
 	timer.c \
 	udp_apps.c \
 	crypto/chacha20.c

@@ -22,6 +22,8 @@ __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 
 #define CMARK_S 6
 
+#include "telnetd.h"
+
 #pragma codeseg BANK1
 #pragma constseg BANK1
 
@@ -105,6 +107,7 @@ void httpd_init(void) __banked
 	config_upload = 0; // xdata is not zeroed by the startup code
 	// Start listening to port 80
 	uip_listen(HTONS(80));
+	telnetd_init();
 	// Not through uip_conn: it only points at a connection while uIP is
 	// handling one, and nothing has set it yet at init time.
 	for (uint8_t i = 0; i < UIP_CONNS; i++)
@@ -880,6 +883,10 @@ static void tx_send(uint16_t len)
 
 void httpd_appcall(void)
 {
+	if (uip_conn->lport == HTONS(TELNET_PORT)) {
+		telnetd_appcall();
+		return;
+	}
 	__xdata struct httpd_state * __xdata s = &(uip_conn->appstate);
 
 	dbg_char('P');

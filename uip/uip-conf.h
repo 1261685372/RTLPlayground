@@ -90,17 +90,18 @@ typedef uint16_t u16_t;
 typedef unsigned short uip_stats_t;
 
 /**
- * Maximum number of TCP connections. TODO: Increase this, but also make the socket state/buffer per-connection.
+ * The HTTP and Telnet applications each have one dedicated TCP slot.
  *
  * \hideinitializer
  */
-#define UIP_CONF_MAX_CONNECTIONS 1
+#define UIP_CONF_MAX_CONNECTIONS 2
+#define UIP_CONF_TELNET_SLOT 1
 
 /**
  * This httpd closes after every response, so an ESTABLISHED connection
- * that stays idle is a peer that died or never sent its request. With a
- * single connection slot it would hold the web UI until the next power
- * cycle, so it is aged out instead.
+ * that stays idle is a peer that died or never sent its request. Without an idle
+ * timeout it would hold the HTTP slot indefinitely. Telnet tracks its
+ * own login and idle deadlines.
  *
  * uip_periodic() runs from idle() once per system tick; interrupt
  * wake-ups only add sweeps, so the timeout can fire early but never
@@ -113,11 +114,11 @@ typedef unsigned short uip_stats_t;
 #define UIP_CONF_RTO_PERIODS 10
 
 /**
- * Maximum number of listening TCP ports. TODO: increase this!
+ * Maximum number of listening TCP ports (HTTP and Telnet).
  *
  * \hideinitializer
  */
-#define UIP_CONF_MAX_LISTENPORTS 1
+#define UIP_CONF_MAX_LISTENPORTS 2
 
 /**
  * uIP buffer size.

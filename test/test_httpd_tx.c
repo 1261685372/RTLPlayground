@@ -32,11 +32,13 @@
 #include "html_data.h"
 #include "dhcp.h"
 #include "dns.h"
+#include "telnetd.h"
 
 /* Private to uip.c, and the client needs them to build segments. */
 #define TCP_FIN 0x01
 #define TCP_SYN 0x02
 #define TCP_PSH 0x08
+#define TCP_RST 0x04
 #define TCP_ACK 0x10
 
 #define TCPH		((struct uip_tcpip_hdr *)&uip_buf[UIP_LLH_LEN])
@@ -342,6 +344,7 @@ static int harvest(void)
 
 static uint16_t client_subnet = 0x0a00;
 static uint16_t server_host = 0x0001;
+static uint16_t server_port = 80;
 
 static void client_send(uint8_t flags, const char *payload, int plen)
 {
@@ -364,7 +367,7 @@ static void client_send(uint8_t flags, const char *payload, int plen)
 	TCPH->srcipaddr[0] = hton16(client_subnet); TCPH->srcipaddr[1] = hton16((server_host & 0xff00) | 2);
 	TCPH->destipaddr[0] = hton16(client_subnet); TCPH->destipaddr[1] = hton16(server_host);
 	TCPH->srcport = hton16(40000);
-	TCPH->destport = hton16(80);
+	TCPH->destport = hton16(server_port);
 	wr32(TCPH->seqno, cli_seq);
 	wr32(TCPH->ackno, cli_rcv_nxt);
 	TCPH->tcpoffset = (uint8_t)((hlen / 4) << 4);
@@ -471,6 +474,51 @@ static int stream_contains(const char *needle)
 		if (!memcmp(stream + i, needle, n))
 			return 1;
 	return 0;
+}
+
+static void scenario_telnet_service(void)
+{
+	unsigned int commands_before = exec_calls;
+	uip_init();
+	httpd_init();
+	strcpy(passwd, "1234");
+	ticks = 0;
+	server_port = TELNET_PORT;
+	cli_seq = 1000;
+	cli_rcv_nxt = 0;
+	cli_window = MSS_FULL;
+	stream_len = 0;
+	client_send(TCP_SYN, NULL, 0);
+	CHECK(TCPH->flags & TCP_RST, "Telnet port is closed after startup");
+
+	telnet_set_enabled(1);
+	client_send(TCP_SYN, NULL, 0);
+	client_ack(MSS_FULL);
+	CHECK(stream_contains("Password: "), "Telnet opens and prompts for a password");
+	client_send(TCP_ACK | TCP_PSH, "wrong\r\n", 7);
+	CHECK(!stream_contains("wrong") && exec_calls == commands_before,
+	      "Telnet keeps password attempts private and gates commands");
+	client_send(TCP_ACK | TCP_PSH, "1234\r\n", 6);
+	CHECK(stream_contains("RTLPlayground console") && !stream_contains("1234"),
+	      "Telnet accepts the administrator password without echoing it");
+	client_send(TCP_ACK | TCP_PSH, "version\r\n", 9);
+	CHECK(exec_calls == commands_before + 1, "authenticated Telnet dispatches a CLI command");
+
+	server_port = 80;
+	cli_seq = 2000;
+	cli_rcv_nxt = 0;
+	stream_len = 0;
+	authenticated = 1;
+	client_send(TCP_SYN, NULL, 0);
+	client_ack(MSS_FULL);
+	request_file(MSS_FULL);
+	CHECK(uip_conn_active(UIP_CONF_TELNET_SLOT) && body_offset() >= 0,
+	      "HTTP serves a request while the Telnet slot is occupied");
+
+	telnet_set_enabled(0);
+	uip_periodic(UIP_CONF_TELNET_SLOT);
+	CHECK(!uip_conn_active(UIP_CONF_TELNET_SLOT) && (TCPH->flags & TCP_RST),
+	      "disabling Telnet drops the live session even with output awaiting ACK");
 }
 
 static void login_session_start(void)
@@ -2065,6 +2113,7 @@ int main(int argc, char **argv)
 		verbose = 1;
 
 	printf("== httpd: accounting for the bytes actually sent ==\n");
+	scenario_telnet_service();
 	scenario_secondary_ipv4();
 	scenario_steady_window();
 	scenario_request_with_handshake_ack();

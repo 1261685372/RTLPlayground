@@ -395,7 +395,8 @@ var LANG = {
         sy_port: "Port",
         sy_sesstmo: "Session timeout (s)",
         sy_sesstmo_err: "Session timeout must be 1-65535 s",
-        sy_services_note: "Service state reflects the startup config; runtime state is not readable.",
+        sy_services_note: "The Syslog switch reflects the startup config.",
+        sy_telnet_note: "TCP port 23 uses the administrator password over an unencrypted connection.",
         sy_password: "Admin password",
         sy_newpw: "New password",
         sy_repeat: "Repeat",
@@ -905,7 +906,8 @@ var LANG = {
         sy_port: "端口",
         sy_sesstmo: "会话超时（秒）",
         sy_sesstmo_err: "会话超时必须为 1-65535 秒",
-        sy_services_note: "服务状态反映启动配置；运行时状态无法读取。",
+        sy_services_note: "Syslog 开关显示启动配置。",
+        sy_telnet_note: "TCP 23 端口使用管理员密码登录，连接为明文。",
         sy_password: "管理员密码",
         sy_newpw: "新密码",
         sy_repeat: "重复输入",
@@ -1196,6 +1198,7 @@ var CONF_CMDS = [
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^netmask\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+(on|off)$/,
+    /^telnet\s+(on|off)$/,
     /^syslog\s+ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+port\s+\d{1,5}$/,
     /^session\s+\d{1,5}$/,
@@ -4193,11 +4196,15 @@ function loadNetworkPage() {
 }
 
 function loadServicesPage() {
+    var telnet = $("sy-telnet");
+    telnet.disabled = true;
     pollInfo().then(function() {
         var server = (S.info.syslog_server || "").split(":");
         $("sy-sysip").value = server[0] === "0.0.0.0" ? "" : server[0];
         $("sy-sysport").value = server[1] || "";
         $("sy-sesstmo").value = S.info.session_timeout || "";
+        telnet.checked = S.info.telnet === true;
+        telnet.disabled = typeof S.info.telnet !== "boolean";
     }).catch(function() {});
     getText("/config").then(loadStartupServices).catch(function() {});
 }
@@ -4565,6 +4572,15 @@ $("sy-apply").addEventListener("click", function() {
     tabHooks[protocol] = {enter: function() { update(); }};
 });
 
+$("sy-telnet").addEventListener("change", function() {
+    var toggle = this;
+    toggle.disabled = true;
+    postCmd("telnet " + (toggle.checked ? "on" : "off")).catch(function() {
+        toggle.checked = !toggle.checked;
+    }).finally(function() {
+        toggle.disabled = false;
+    });
+});
 $("sy-syslog").addEventListener("change", function() {
     var cmds = [],
         el = this;
@@ -4844,7 +4860,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(dot1x)\s+(on|off)$/, /^(led (?:panel|ports))\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(dot1x)\s+(on|off)$/, /^(led (?:panel|ports))\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog|telnet)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();

@@ -619,7 +619,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
         <label class="row" style="justify-content:space-between"><span data-i18n="sy_sesstmo">Session timeout (s)</span>
           <input class="in" id="sy-sesstmo" style="width:80px" type="number" min="1" max="65535"></label>
-        <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
+        <p class="small mut" data-i18n="sy_services_note">The Syslog switch reflects the startup config.</p>
+        <label class="row" style="justify-content:space-between"><span>Telnet</span>
+          <span class="switch"><input type="checkbox" id="sy-telnet" disabled><i></i></span></label>
+        <p class="small mut" data-i18n="sy_telnet_note">TCP port 23 uses the administrator password over an unencrypted connection.</p>
       </div>
     </section>
 
