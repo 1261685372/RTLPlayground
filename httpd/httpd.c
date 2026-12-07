@@ -23,6 +23,7 @@ __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 #define CMARK_S 6
 
 #include "telnetd.h"
+#include "poe.h"
 
 #pragma codeseg BANK1
 #pragma constseg BANK1
@@ -1043,6 +1044,10 @@ newdata:
 				send_sfp_modules();
 			} else if (!strcmp(q, "/traffic.json")) {
 				send_traffic(!query_args || !is_word(query_args, "errors=0"));
+#ifdef POE_PRESENT
+			} else if (!strcmp(q, "/poe.json")) {
+				send_poe();
+#endif
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
 			} else if (!strcmp(q, "/vlan.json")) {

@@ -19,6 +19,7 @@
 #include "rtl837x_lacp.h"
 #include "page_impl.h"
 #include "syslog.h"
+#include "poe.h"
 #include "telnetd.h"
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
@@ -261,6 +262,9 @@ void send_basic_info(void)
 	itoa16_html(syslog_state.server_port);
 	str_code_to_html("\"," JSONQUOTE("session_timeout") ":");
 	itoa16_html(session_timeout);
+#ifdef POE_PRESENT
+	str_code_to_html(",\"poe\":true");
+#endif
 	str_code_to_html("," JSONQUOTE("telnet") ":");
 	bool_to_json(telnet_enabled);
 	slen += strtox(outbuf + slen, dhcp_state.state == DHCP_OFF ? ("," JSONQUOTE("ip_source") ":" JSONQUOTE("static")) : ("," JSONQUOTE("ip_source") ":" JSONQUOTE("dhcp")));
@@ -1288,3 +1292,34 @@ void send_vlanlist(void)
 	char_to_html(']');
 	char_to_html('}');
 }
+
+#ifdef POE_PRESENT
+void send_poe(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	char_to_html('[');
+	for (poe_port_num = 0; poe_port_num < machine.poe.n_ports; ++poe_port_num) {
+		poe_get_port();
+		if (poe_port_num)
+			char_to_html(',');
+		str_code_to_html("{\"port\":");
+		itoa_html(poe_port_num + 1);
+		str_code_to_html(",\"valid\":");
+		bool_to_json(poe_st_valid);
+		if (poe_st_valid) {
+			str_code_to_html(",\"admin\":");
+			bool_to_json(poe_st_admin);
+			str_code_to_html(",\"on\":");
+			bool_to_json(poe_st_on);
+			str_code_to_html(",\"class\":");
+			itoa_html(poe_st_class);
+			str_code_to_html(",\"v\":");
+			itoa_html(poe_st_volt);
+			str_code_to_html(",\"ma\":");
+			itoa16_html(poe_st_ma);
+		}
+		char_to_html('}');
+	}
+	char_to_html(']');
+}
+#endif

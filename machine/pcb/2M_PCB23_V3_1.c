@@ -4,6 +4,9 @@
 // 2M-PCB23-V3.2 is wired like V3.1 (SFP detection, LEDs, factory MAC location)
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
+#ifdef POE_CHIP_RTL8238B
+	.poe = { .addr0 = 0x20, .addr1 = 0x21, .n_ports = 8 },
+#endif
 	.log_to_phys_port = {1, 2, 3, 4, 5, 6, 7, 8, 9},
 	.sds_settings[0] = EPHY_RTL8224(GPIO30_ACL_BIT3_EN),
 	// SFP-PORT

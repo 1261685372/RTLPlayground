@@ -33,6 +33,7 @@
 #include "dhcp.h"
 #include "syslog.h"
 #include "telnetd.h"
+#include "poe.h"
 #include "httpd/sessions.h"
 #include "dns.h"
 #include "ntp.h"
@@ -2421,6 +2422,20 @@ void cmd_parser(void) __banked
 			parse_port();
 		} else if (cmd_compare(0, "mtu")) {
 			parse_mtu();
+#ifdef POE_PRESENT
+		} else if (cmd_compare(0, "poe")) {
+			if (!poe_ready)
+				cmd_error("PoE controller unavailable\n");
+			else if (cmd_words_len == 4 && cmd_compare(1, "port") &&
+				 atoi_byte(cmd_words_b[2]) == 1 &&
+				 (cmd_buffer[cmd_words_b[2] + 1] == 0 || cmd_buffer[cmd_words_b[2] + 1] == ' ') &&
+				 atoi_results_u8 >= 1 && atoi_results_u8 <= machine.poe.n_ports &&
+				 (cmd_compare(3, "on") || cmd_compare(3, "off"))) {
+				if (!poe_port_set(atoi_results_u8 - 1, cmd_compare(3, "on")))
+					cmd_error("PoE port change could not be confirmed\n");
+			} else
+				cmd_error("poe port <1-8> <on|off>\n");
+#endif
 		} else if (cmd_compare(0, "telnet")) {
 			if (cmd_words_len == 2 && cmd_compare(1, "on"))
 				telnet_set_enabled(1);

@@ -160,8 +160,18 @@ struct gpio_exp
 	uint8_t dir[2];	// direction registers 6/7 written at boot, 1 = input
 };
 
+#ifdef POE_PRESENT
+struct poe_config {
+	uint8_t addr0, addr1;
+	uint8_t n_ports;
+};
+#endif
+
 struct machine {
-	char machine_name[30];
+#ifdef POE_PRESENT
+	struct poe_config poe;
+#endif
+	char machine_name[31];
 	uint8_t isRTL8373;
 	uint8_t log_to_phys_port[9];
 	// sds_settings[0] is directly linked to MAC 3 / SDS0 (MAC_SDS0)

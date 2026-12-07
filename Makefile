@@ -4,6 +4,12 @@ DEFAULT_CONFIG_LOCATION = 454656
 CONFIG_LOCATION = 458752
 # BANK5 ends at this physical flash offset.
 HTML_LOCATION = 262144
+HTML_LIMIT = $(DEFAULT_CONFIG_LOCATION)
+ifeq ($(MACHINE),KEEPLINK_KP_9000_9XHPML_X_V3_1)
+PSE_IMAGE ?= firmware/rtl8238b-kp-9000-9xhpml-x-v3.1.fw
+PSE_INPUT := $(PSE_IMAGE)
+HTML_LIMIT = 393216
+endif
 
 # Startup configuration embedded in the image. Override it to build a specific
 # machine with its own configuration: make MACHINE=<name> CONFIG=<file>
@@ -36,6 +42,9 @@ endif
 # Keep default constants in the fixed HOME code area.
 CC_FLAGS = -mmcs51 -I. -Imachine -Ihttpd -Iuip
 MACHINE_CC_FLAGS =
+ifeq ($(MACHINE),KEEPLINK_KP_9000_9XHPML_X_V3_1)
+MACHINE_CC_FLAGS += -DPOE_CHIP_RTL8238B -DPOE_PRESENT
+endif
 ASM ?= sdas8051
 AFLAGS= -plosgff
 
@@ -249,6 +258,7 @@ SRCS = \
 	ping.c \
 	wol.c \
 	syslog.c \
+	poe_rtl8238b.c \
 	telnetd.c \
 	timer.c \
 	udp_apps.c \
@@ -333,7 +343,7 @@ $(HTML_MIN_STAMP): $(HTML) $(WEB_SCRIPTS) $(HTML_MIN_LIST) tools/minify.py tools
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
-	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -b BANK1 -z -d $(HTML_MIN) -p html_data
+	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -b BANK1 -z -d $(HTML_MIN) -p html_data
 
 $(VERSION_HEADER): FORCE
 	@printf '%s\n' "#ifndef VERSION_H" "#define VERSION_H" \
@@ -382,7 +392,7 @@ $(CCFLAGS_STAMP): FORCE | create_build_dir
 # older than the image still rebuilds it, while $(CONFIG) itself as a normal
 # prerequisite covers edits to the selected file.
 $(CONFIG_STAMP): FORCE | create_build_dir
-	@echo '$(CONFIG)' | cmp -s - $@ 2>/dev/null || echo '$(CONFIG)' > $@
+	@echo '$(CONFIG) $(PSE_INPUT)' | cmp -s - $@ 2>/dev/null || echo '$(CONFIG) $(PSE_INPUT)' > $@
 
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
 	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
@@ -402,13 +412,16 @@ $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACH
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@
 
-$(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
+$(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $(PSE_INPUT) | tools
 	@mkdir -p "$(dir $@)"
 	if [ -e "$@" ]; then rm "$@"; fi
 	tools/$(BUILDDIR)/imagebuilder -i $(BUILDDIR)/rtlplayground.img "$@"
 	tools/$(BUILDDIR)/fileadder -a $(DEFAULT_CONFIG_LOCATION) -s $(IMAGESIZE) -l $(CONFIG_LOCATION) -d "$(CONFIG)" "$@"
 	tools/$(BUILDDIR)/fileadder -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$@"
-	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -z -d $(HTML_MIN) -b BANK1 "$@"
+	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -z -d $(HTML_MIN) -b BANK1 "$@"
+ifneq ($(strip $(PSE_INPUT)),)
+	tools/$(BUILDDIR)/fileadder -a 393216 -s $(IMAGESIZE) -l 425984 -d "$(PSE_INPUT)" "$@"
+endif
 	tools/$(BUILDDIR)/crc_calculator -u "$@"
 	if [ "$(OUTPUT)" = "$(BUILDDIR)/rtlplayground-$(FILENAME_EXTENSION).bin" ]; then \
 		ln -sf $(MACHINE)/rtlplayground-$(FILENAME_EXTENSION).bin "$(BUILDDIR)/../rtlplayground.bin"; \

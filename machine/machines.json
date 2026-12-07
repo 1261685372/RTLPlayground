@@ -213,6 +213,11 @@
     "pcb": "2M_PCB23_V2_2"
   },
   {
+    "machine": "KEEPLINK_KP_9000_9XHPML_X_V3_1",
+    "friendly_name": "keepLink KP-9000-9XHPML-X V3.1",
+    "pcb": "2M_PCB23_V3_1"
+  },
+  {
     "machine": "KEEPLINK_KP_9000_9XHML_X_V3_1",
     "friendly_name": "keepLiNK KP-9000-9XHML-X",
     "pcb": "2M_PCB23_V3_1"

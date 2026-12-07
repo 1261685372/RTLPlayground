@@ -135,6 +135,10 @@ var LANG = {
         d_ports: "Port information",
         d_stp: "STP state",
         d_poe: "PoE status",
+        d_poe_on: "Powering",
+        d_poe_waiting: "Waiting for device",
+        d_poe_off: "Disabled",
+        d_poe_unavailable: "Unavailable",
         d_txbad: "TX bad",
         d_rxbad: "RX bad",
         i_host: "Hostname",
@@ -647,6 +651,10 @@ var LANG = {
         d_ports: "端口信息",
         d_stp: "生成树状态",
         d_poe: "PoE 状态",
+        d_poe_on: "供电中",
+        d_poe_waiting: "等待受电设备",
+        d_poe_off: "已关闭",
+        d_poe_unavailable: "状态不可用",
         d_txbad: "TX 错误",
         d_rxbad: "RX 错误",
         i_host: "主机名",
@@ -1199,6 +1207,7 @@ var CONF_CMDS = [
     /^netmask\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+(on|off)$/,
     /^telnet\s+(on|off)$/,
+    /^poe port [1-8] (on|off)$/,
     /^syslog\s+ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+port\s+\d{1,5}$/,
     /^session\s+\d{1,5}$/,
@@ -2037,6 +2046,7 @@ function pollInfo() {
     });
 }
 
+var dashPoe = new Map();
 var dashVlans = {};
 var dashStp = {};
 var dashLags = {};
@@ -2055,7 +2065,11 @@ function dashStatus() {
         var rt = p.link && S.rates[p.port - 1] || {};
         cells[0].textContent = portLabel(p);
         cells[1].innerHTML = linkBadge(p);
-        cells[2].textContent = "-";
+        var poe = dashPoe.get(p.port);
+        cells[2].textContent = poe
+            ? t(!poe.valid ? "d_poe_unavailable" : poe.on ? "d_poe_on" : poe.admin ? "d_poe_waiting" : "d_poe_off")
+                + (poe.on ? " · " + (poe.v * poe.ma / 1000).toFixed(1) + " W" : "")
+            : "-";
         cells[3].textContent = dashVlans[p.port] || "-";
         cells[4].textContent = rt.txMbps == null ? "-" : rt.txMbps.toFixed(3);
         cells[5].textContent = rt.rxMbps == null ? "-" : rt.rxMbps.toFixed(3);
@@ -2110,6 +2124,15 @@ async function dashLoadVlans() {
     dashVlans = members;
 }
 
+function dashLoadPoe() {
+    if (!S.info || S.info.poe !== true) return;
+    return getJSON("/poe.json").then(function(ports) {
+        dashPoe = new Map(ports.map(function(port) { return [port.port, port]; }));
+    }).catch(function() {
+        dashPoe.forEach(function(port) { port.valid = false; port.on = false; });
+    });
+}
+
 var dashRequest;
 function dashRefresh() {
     if (dashRequest) return dashRequest;
@@ -2117,7 +2140,7 @@ function dashRefresh() {
         pollInfo(), pollStatus()
     ]).then(function() {
         if (curTab === "dash")
-            return Promise.allSettled([dashPollTopology(), dashLoadVlans()]);
+            return Promise.allSettled([dashPollTopology(), dashLoadVlans(), dashLoadPoe()]);
     }).then(function() {
         if (curTab === "dash") dashStatus();
     }).finally(function() { dashRequest = null; });
@@ -4860,7 +4883,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(dot1x)\s+(on|off)$/, /^(led (?:panel|ports))\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog|telnet)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(poe port [1-8]) (on|off)$/, /^(dot1x)\s+(on|off)$/, /^(led (?:panel|ports))\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog|telnet)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();

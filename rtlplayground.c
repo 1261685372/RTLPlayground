@@ -34,6 +34,7 @@
 #include "machine.h"
 #include "phy.h"
 #include "syslog.h"
+#include "poe.h"
 #include "telnetd.h"
 #include "dns.h"
 #include "ping.h"
@@ -1856,6 +1857,9 @@ void main(void)
 	early_boot_handle_button();
 
 	leds_control_init();
+#ifdef POE_PRESENT
+	poe_bringup();
+#endif
 	execute_config();
 	// After the config so the entry lands in the final management VLAN
 	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);

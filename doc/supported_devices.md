@@ -99,9 +99,9 @@ alone does not identify the wiring.
 
 Other device based on RTL8372/3 that may work are described here: [Up-N-Atoms 2.5 GBit RTL Switch hacking guide](https://github.com/up-n-atom/SWTG118AS)
 
-Many of the RTL8372/3 devices come in versions with PoE support. The RTLPlayground usually also
-works on these, however, no support for configuring PoE is provided, simply because these
-devices usually just provide PoE on all ports without further configuration possibilitites.
+The [keepLink KP-9000-9XHPML-X V3.1 PoE profile](poe-rtl8238b.md)
+supports software control of its RTL8238B controllers. Other PoE models
+may manage port power in hardware or through a separate controller.
 
 The following forum also discusses this type of switches: [ServeTheHome](https://forums.servethehome.com/index.php?threads/horaco-2-5gbe-managed-switch-8-x-2-5gbe-1-10gb-sfp.41571/)
 
