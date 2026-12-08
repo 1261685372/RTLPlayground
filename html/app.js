@@ -433,6 +433,14 @@ var LANG = {
         sy_reload: "Reload from flash",
         sy_write: "Write to flash",
         sy_unknown_note: "Unknown lines are highlighted before writing.",
+        sy_cfg_backup: "Back up configuration",
+        sy_cfg_import: "Import configuration",
+        sy_cfg_import_note: "Review the imported configuration before writing it to flash. It takes effect after reboot.",
+        sy_cfg_bad_file: "Select a nonempty UTF-8 configuration file.",
+        sy_cfg_reset: "Restore factory defaults",
+        sy_cfg_reset_q: "Restore factory defaults?",
+        sy_cfg_reset_note: "This replaces the saved configuration and restarts the switch. The management address and password may change.",
+        sy_cfg_reset_unknown: "The switch did not confirm the reset. Check whether it restarted before retrying.",
         sy_maint: "Maintenance",
         sy_reboot: "Reboot switch",
         sy_lang: "Language",
@@ -948,6 +956,14 @@ var LANG = {
         sy_reload: "从 Flash 重新读取",
         sy_write: "写入 Flash",
         sy_unknown_note: "未知行会在写入前高亮显示。",
+        sy_cfg_backup: "备份配置",
+        sy_cfg_import: "导入配置",
+        sy_cfg_import_note: "请检查导入的配置，再写入 Flash。重启后生效。",
+        sy_cfg_bad_file: "请选择非空的 UTF-8 配置文件。",
+        sy_cfg_reset: "恢复出厂",
+        sy_cfg_reset_q: "确认恢复出厂设置？",
+        sy_cfg_reset_note: "这将覆盖已保存的配置并重启交换机。管理地址和密码可能会改变。",
+        sy_cfg_reset_unknown: "交换机未确认恢复出厂。请检查设备是否已重启，再决定是否重试。",
         sy_maint: "维护",
         sy_reboot: "重启交换机",
         sy_lang: "语言",
@@ -4796,6 +4812,51 @@ $("cfgwrite").addEventListener("click", function() {
     } catch (e) {
         toast(e.message, "err");
     }
+});
+$("cfgbackup").addEventListener("click", async function() {
+    this.disabled = true;
+    try {
+        var response = await getText("/config");
+        var config = response.replace(/\0[\s\S]*$/, "");
+        var url = URL.createObjectURL(new Blob([config], {type: "text/plain;charset=utf-8"}));
+        var link = h("a", {href: url, download: "rtlplayground-startup.txt"});
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        this.disabled = false;
+    }
+});
+$("cfgimport").addEventListener("click", function() { $("cfgfile").click(); });
+$("cfgfile").addEventListener("change", async function() {
+    var file = this.files[0];
+    this.value = "";
+    if (!file) return;
+    try {
+        var config = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+        if (!config.trim() || config.includes("\0")) throw new Error();
+        writeConfig(config, t("cw_title"), false, t("sy_cfg_import_note"));
+    } catch (_) {
+        toast(t("sy_cfg_bad_file"), "err");
+    }
+});
+$("cfgreset").addEventListener("click", function() {
+    var button = this;
+    confirmModal(t("sy_cfg_reset_q"), t("sy_cfg_reset_note"), async function() {
+        button.disabled = true;
+        try {
+            var response = await api("/cmd", {method: "POST", body: "factory-reset"});
+            if (response.ok) toast(t("sy_rebooting"), "ok");
+            else toast(t("t_rejected", {c: t("sy_cfg_reset")}), "err");
+        } catch (_) {
+            toast(t("sy_cfg_reset_unknown"), "err");
+        } finally {
+            button.disabled = false;
+        }
+    });
 });
 var ntpBase = null,
     ntpTimer = null;

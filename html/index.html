@@ -735,6 +735,12 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
         </div>
       </div>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+        <button class="ctl" id="cfgbackup" data-i18n="sy_cfg_backup">Back up configuration</button>
+        <button class="ctl" id="cfgimport" data-i18n="sy_cfg_import">Import configuration</button>
+        <input type="file" id="cfgfile" accept=".txt,.cfg,.conf,text/plain" hidden>
+        <button class="ctl danger" id="cfgreset" data-i18n="sy_cfg_reset">Restore factory defaults</button>
+      </div>
     </section>
 
     <section class="tab system-tab" id="tab-system-maintenance">
