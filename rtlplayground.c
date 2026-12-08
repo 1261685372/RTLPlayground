@@ -1290,6 +1290,7 @@ static void handle_tick(void)
 			dhcp_snoop_tick();
 		dhcpd_tick();
 		wol_tick();
+		scheduled_reboot_tick();
 		link_irq = 1;
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {

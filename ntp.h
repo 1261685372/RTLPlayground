@@ -31,6 +31,12 @@ struct ntp_state {
 };
 
 extern __xdata struct ntp_state ntp_state;
+/* Scheduled restart uses a Monday-first weekday mask. Zero disables it. */
+extern __xdata uint8_t reboot_days;
+extern __xdata uint16_t reboot_minute;
+extern __xdata uint8_t reboot_second;
+void scheduled_reboot_set(uint8_t days, uint16_t minute, uint8_t second) __banked __reentrant;
+void scheduled_reboot_tick(void) __banked __reentrant;
 
 void ntp_init(void) __banked;
 void ntp_start(void) __banked;

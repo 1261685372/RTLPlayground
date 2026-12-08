@@ -444,6 +444,16 @@ var LANG = {
         sy_cfg_reset_unknown: "The switch did not confirm the reset. Check whether it restarted before retrying.",
         sy_maint: "Maintenance",
         sy_reboot: "Reboot switch",
+        sy_reboot_schedule: "Scheduled reboot",
+        sy_reboot_repeat: "Repeat",
+        sy_reboot_daily: "Daily",
+        sy_reboot_weekly: "Weekly",
+        sy_reboot_weekdays: "Weekdays",
+        sy_reboot_time: "Local time",
+        sy_reboot_select_days: "Select at least one weekday.",
+        sy_reboot_invalid_time: "Enter a valid time.",
+        sy_reboot_schedule_note: "Runs after the switch clock is synchronized. Save to Flash to keep the schedule after reboot.",
+        sy_reboot_schedule_error: "Could not read the reboot schedule.",
         sy_lang: "Language",
         sy_ip_err: "Invalid IP / netmask / gateway",
         sy_host_err: "Hostname: 1-23 printable characters, no spaces or quotes",
@@ -968,6 +978,16 @@ var LANG = {
         sy_cfg_reset_unknown: "交换机未确认恢复出厂。请检查设备是否已重启，再决定是否重试。",
         sy_maint: "维护",
         sy_reboot: "重启交换机",
+        sy_reboot_schedule: "定时重启",
+        sy_reboot_repeat: "重复",
+        sy_reboot_daily: "每天",
+        sy_reboot_weekly: "每周",
+        sy_reboot_weekdays: "星期",
+        sy_reboot_time: "本地时间",
+        sy_reboot_select_days: "请至少选择一天。",
+        sy_reboot_invalid_time: "请输入有效的时间。",
+        sy_reboot_schedule_note: "交换机校时后按本地时间执行。保存到 Flash 可在重启后保留计划。",
+        sy_reboot_schedule_error: "无法读取定时重启设置。",
         sy_lang: "语言",
         sy_ip_err: "IP / 子网掩码 / 网关无效",
         sy_host_err: "主机名: 1-23 个可打印字符，不能包含空格或引号",
@@ -1275,6 +1295,7 @@ var CONF_CMDS = [
     /^l2\s+aging\s+\d+$/,
     /^l2\s+static\s+\d{1,2}\s+(?:delete|\d{1,4}\s+[a-fA-F0-9:-]{17}\s+\d{1,2}(?:\s+(?:name=[a-fA-F0-9]{2,80}|[\d.]+))?)$/,
     /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
+    /^reboot\s+schedule\s+\d{1,3}\s+\d{1,4}(?:\s+\d{1,2})?$/,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
@@ -4753,6 +4774,61 @@ $("sy-reboot").addEventListener("click", function() {
     });
 });
 
+var rebootDays = Array.from({length: 7}, function(_, day) {
+    var input = h("input", {type: "checkbox"});
+    var date = new Date(Date.UTC(2024, 0, day + 1)); // January 1 was Monday.
+    var label = new Intl.DateTimeFormat(rtlLang, {weekday: "short", timeZone: "UTC"}).format(date);
+    $("reboot-days").appendChild(h("label", null, [input, document.createTextNode(" " + label)]));
+    return input;
+});
+
+function updateRebootFields() {
+    var mode = $("reboot-mode").value;
+    $("reboot-weekdays").hidden = mode !== "weekly";
+    $("reboot-time").disabled = mode === "off";
+}
+
+async function loadRebootSchedule() {
+    var settings = $("reboot-settings");
+    settings.disabled = true;
+    try {
+        var response = await postCmd("reboot schedule", true);
+        var match = response.body.trim().match(/^(\d+) (\d+) (\d+)$/);
+        if (!match || +match[1] > 127 || +match[2] > 1439 || +match[3] > 59) throw new Error();
+        var days = +match[1], minute = +match[2];
+        $("reboot-mode").value = days === 127 ? "daily" : days ? "weekly" : "off";
+        $("reboot-time").value = String(Math.floor(minute / 60)).padStart(2, "0") + ":" +
+            String(minute % 60).padStart(2, "0") + ":" + match[3].padStart(2, "0");
+        rebootDays.forEach(function(input, day) { input.checked = Boolean(days & (1 << day)); });
+        updateRebootFields();
+        settings.disabled = false;
+    } catch (_) {
+        toast(t("sy_reboot_schedule_error"), "err");
+    }
+}
+
+$("reboot-mode").addEventListener("change", updateRebootFields);
+$("reboot-apply").addEventListener("click", async function() {
+    var mode = $("reboot-mode").value, time = $("reboot-time").value;
+    var days = mode === "daily" ? 127 : mode === "weekly" ? rebootDays.reduce(function(mask, input, day) {
+        return mask | (input.checked ? 1 << day : 0);
+    }, 0) : 0;
+    if (mode === "weekly" && !days) return toast(t("sy_reboot_select_days"), "err");
+    if (days && !time) return toast(t("sy_reboot_invalid_time"), "err");
+    var parts = time.split(":").map(Number);
+    var minute = parts[0] * 60 + (parts[1] || 0);
+    var second = parts[2] || 0;
+    $("reboot-settings").disabled = true;
+    try {
+        await postCmd("reboot schedule " + days + " " + minute + " " + second);
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        $("reboot-settings").disabled = false;
+    }
+});
+tabHooks["system-maintenance"] = {enter: loadRebootSchedule};
+
 var cfgHidden=[];
 function maskConfig(txt){
   var hidden=[];
@@ -4982,7 +5058,7 @@ var CONF_OVERWRITE = [
     /^dot1x\s+server\b/,
     /^dot1x\s+secret\b/,
     /^port\s+\d{1,2}\b(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,
-    /^mirror\b/,
+    /^mirror\b/, /^reboot schedule\b/,
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,

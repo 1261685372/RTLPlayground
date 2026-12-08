@@ -578,6 +578,34 @@ static uint8_t cmd_word_number(uint8_t word, uint16_t max) __reentrant
 	return len && atoi_results_short <= max && cmd_is_space_or_nul(idx + len);
 }
 
+static void parse_reboot_schedule(void) __reentrant
+{
+	if (cmd_words_len == 2) {
+		itoa_short(reboot_days);
+		write_char(' ');
+		itoa_short(reboot_minute);
+		write_char(' ');
+		itoa_short(reboot_second);
+		write_char('\n');
+		return;
+	}
+	if ((cmd_words_len == 4 || cmd_words_len == 5) && cmd_word_number(2, 127)) {
+		uint8_t days = atoi_results_short;
+		if (cmd_word_number(3, 1439)) {
+			uint16_t minute = atoi_results_short;
+			if (cmd_words_len == 4) {
+				scheduled_reboot_set(days, minute, 0);
+				return;
+			}
+			if (cmd_word_number(4, 59)) {
+				scheduled_reboot_set(days, minute, atoi_results_short);
+				return;
+			}
+		}
+	}
+	cmd_error("reboot schedule [<day-mask> <minute> [<second>]]\n");
+}
+
 static void wol_schedule_show(void) __reentrant
 {
 	print_string("Wake-on-LAN schedules\n");
@@ -2451,6 +2479,8 @@ void cmd_parser(void) __banked
 			dns_parse();
 		} else if (cmd_compare(0, "ntp") || cmd_compare(0, "time")) {
 			ntp_parse();
+		} else if (cmd_compare(0, "reboot") && cmd_compare(1, "schedule")) {
+			parse_reboot_schedule();
 		} else if (cmd_compare(0, "ip2")) {
 			parse_secondary_ip();
 		} else if (cmd_compare(0, "ip")) {
@@ -2719,6 +2749,7 @@ void cmd_parser(void) __banked
 
 		if (save_cmd && cmd_words_len && err_status == ERR_OK &&
 		    !(cmd_words_len == 1 && cmd_compare(0, "led")) &&
+		    !(cmd_words_len == 2 && cmd_compare(0, "reboot")) &&
 		    !cmd_compare(0, "snmp")) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];

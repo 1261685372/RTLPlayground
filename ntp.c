@@ -28,6 +28,10 @@
 extern __xdata uint8_t sfr_data[4];
 
 __xdata struct ntp_state ntp_state;
+__xdata uint8_t reboot_days;
+__xdata uint16_t reboot_minute;
+__xdata uint8_t reboot_second;
+static __xdata uint32_t reboot_last_utc;
 __xdata uip_ipaddr_t ntp_ip;
 __xdata uint32_t ntp_now;
 __xdata uint32_t ntp_t;
@@ -262,6 +266,40 @@ uint32_t ntp_local_time(void) __banked __reentrant
 {
 	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
 	return utc + (int32_t)ntp_local_offset(utc) * 60;
+}
+
+void scheduled_reboot_set(uint8_t days, uint16_t minute, uint8_t second) __banked __reentrant
+{
+	reboot_days = days;
+	reboot_minute = minute;
+	reboot_second = second;
+	reboot_last_utc = 0;
+}
+
+void scheduled_reboot_tick(void) __banked __reentrant
+{
+	if (!reboot_days || !ntp_state.synced)
+		return;
+
+	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
+	uint32_t previous = reboot_last_utc;
+	reboot_last_utc = utc;
+
+	/* Require a normal clock tick so a first sample after boot or a
+	 * clock jump cannot trigger the schedule. */
+	if (!previous || utc != previous + 1 || utc % 60 != reboot_second)
+		return;
+
+	int16_t offset = ntp_local_offset(utc);
+	uint32_t local_minute = utc / 60 + offset;
+	if (local_minute % 1440 != reboot_minute)
+		return;
+
+	/* 1970-01-01 was Thursday. Skip the second pass through a DST fold. */
+	uint8_t weekday = (local_minute / 1440 + 3) % 7;
+	if ((reboot_days & (1u << weekday)) &&
+	    (ntp_state.dst == NTP_DST_OFF || offset >= ntp_local_offset(utc - 3600)))
+		reset_chip();
 }
 
 

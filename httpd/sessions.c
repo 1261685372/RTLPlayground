@@ -5,14 +5,14 @@
  * With a single one, logging in from a second browser (or a phone) ended the
  * first browser's session at its next request.
  *
- * This sits in bank 3: the web server's own bank is full, so httpd.c only
+ * This sits in bank 5: the web server's own bank is full, so httpd.c only
  * calls in here. It shares three things with httpd.c: the cookie value it
  * parsed (session), the time read for the request (now) and the result
  * (authenticated); the reply is written to outbuf at slen.
  */
 
-#pragma codeseg BANK3
-#pragma constseg BANK3
+#pragma codeseg BANK5
+#pragma constseg BANK5
 
 #include <stdint.h>
 #include "rtl837x_common.h"

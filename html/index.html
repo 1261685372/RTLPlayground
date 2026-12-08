@@ -753,6 +753,27 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       <div class="card dangerzone"><h2 data-i18n="sy_maint">Maintenance</h2>
         <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
       </div>
+      <div class="card"><h2 data-i18n="sy_reboot_schedule">Scheduled reboot</h2>
+        <fieldset id="reboot-settings" disabled style="border:0;min-width:0">
+          <label class="row"><span class="lb" data-i18n="sy_reboot_repeat">Repeat</span>
+            <select class="ctl" id="reboot-mode">
+              <option value="off" data-i18n="c_off">Off</option>
+              <option value="daily" data-i18n="sy_reboot_daily">Daily</option>
+              <option value="weekly" data-i18n="sy_reboot_weekly">Weekly</option>
+            </select>
+          </label>
+          <div id="reboot-weekdays" hidden>
+            <div id="reboot-days" role="group" aria-labelledby="reboot-days-label" style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0">
+              <span class="mut" id="reboot-days-label" data-i18n="sy_reboot_weekdays">Weekdays</span>
+            </div>
+          </div>
+          <label class="row"><span class="lb" data-i18n="sy_reboot_time">Local time</span>
+            <input id="reboot-time" type="time" step="1" value="00:00:00">
+          </label>
+          <button class="ctl pri" id="reboot-apply" data-i18n="c_apply">Apply</button>
+        </fieldset>
+        <p class="small mut" style="margin-top:8px" data-i18n="sy_reboot_schedule_note">Runs after the switch clock is synchronized. Save to Flash to keep the schedule after reboot.</p>
+      </div>
     </section>
 
     <section class="tab" id="tab-fw">
