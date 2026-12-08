@@ -15,5 +15,7 @@ void session_init(void) __banked;
 void session_check(void) __banked;
 /* Starts a session at now and writes its id to outbuf at slen */
 void session_new(void) __banked;
+/* Invalidates the current session and builds the logout response. */
+void session_logout(void) __banked;
 
 #endif

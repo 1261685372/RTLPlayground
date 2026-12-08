@@ -38,6 +38,18 @@ static __code const char ss_hex[] = "0123456789abcdef";
 /* What may follow a cookie value: ';' separates cookies in a Cookie header */
 static __code const char ss_end[] = " \t:?=\n\r;";
 
+void session_logout(void) __banked
+{
+	if (authenticated) {
+		session_id[ss_hit][0] = NUL;
+		authenticated = 0;
+	}
+
+	slen = strtox(outbuf, "HTTP/1.1 303 See Other\r\nLocation: /login.html\r\n"
+		"Set-Cookie: session=; Path=/; Max-Age=0; SameSite=Strict\r\n"
+		"Cache-Control: no-store\r\nContent-Length: 0\r\n\r\n");
+}
+
 /* Leaf function, so the compiler keeps its 32-bit scratch in the overlay
  * rather than in internal RAM. */
 static uint8_t ss_stale(void)

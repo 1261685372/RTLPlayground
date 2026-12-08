@@ -75,6 +75,7 @@ a{color:var(--ac);text-decoration:none}
 }
 #burger{display:none;background:none;border:0;cursor:pointer;padding:4px}
 #ttitle{font-size:16px;font-weight:650;min-width:120px}
+.top-actions{display:flex;gap:inherit;margin-left:auto;align-items:center}
 #dirty{
   display:none;font-size:12px;font-weight:600;color:var(--warn);
   border:1px solid var(--warn);border-radius:20px;padding:2px 10px;
@@ -300,7 +301,12 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     <span id="ttitle"></span>
     <div id="strip"></div>
     <span id="dirty" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">unsaved changes</span>
-    <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
+    <div class="top-actions">
+      <form method="post" action="/logout">
+        <button class="ctl" type="submit" data-i18n="hdr_logout">Log out</button>
+      </form>
+      <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
+    </div>
   </header>
 
   <main>

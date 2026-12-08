@@ -36,16 +36,24 @@ body{
 h1{font-size:19px;font-weight:650}
 p.sub{color:var(--fg2);font-size:13px;margin-bottom:24px}
 label{display:block;font-size:13px;color:var(--fg2);margin-bottom:6px}
-input[type=password]{
-  width:100%;padding:10px 12px;font-size:15px;color:var(--fg);
+.password-field{position:relative}
+#pwd{
+  width:100%;padding:10px 46px 10px 12px;font-size:15px;color:var(--fg);
   background:var(--bg);border:1px solid var(--bd);border-radius:8px;outline:none;
 }
-input[type=password]:focus{border-color:var(--ac)}
-button{
+#pwd:focus{border-color:var(--ac)}
+#pwd-toggle{
+  position:absolute;right:3px;top:50%;transform:translateY(-50%);
+  display:grid;place-items:center;width:40px;height:36px;
+  color:var(--fg2);background:none;border:0;border-radius:6px;cursor:pointer;
+}
+#pwd-toggle:hover,#pwd-toggle:focus-visible{color:var(--fg)}
+#pwd-toggle[aria-pressed="false"] .eye-slash{display:none}
+#lb{
   width:100%;margin-top:18px;padding:10px;font-size:15px;font-weight:600;
   color:var(--acfg);background:var(--ac);border:0;border-radius:8px;cursor:pointer;
 }
-button:hover{filter:brightness(1.1)}
+#lb:hover{filter:brightness(1.1)}
 #err{color:var(--bad);font-size:13px;min-height:20px;margin-top:14px;text-align:center}
 </style>
 <script>
@@ -72,8 +80,17 @@ button:hover{filter:brightness(1.1)}
   <p class="sub" id="sub">RTLPlayground management interface</p>
   <form method="post" action="login">
     <label for="pwd" id="lp">Password</label>
-    <input id="pwd" name="pwd" type="password" autocomplete="current-password" autofocus required
-           oninput="document.getElementById('err').textContent=''">
+    <div class="password-field">
+      <input id="pwd" name="pwd" type="password" autocomplete="current-password" autofocus required
+             oninput="document.getElementById('err').textContent=''">
+      <button id="pwd-toggle" type="button" aria-pressed="false" aria-controls="pwd" aria-label="Show password">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+          <circle cx="12" cy="12" r="2.5"/>
+          <path class="eye-slash" d="m3 3 18 18"/>
+        </svg>
+      </button>
+    </div>
     <button type="submit" id="lb">Sign in</button>
     <div id="err"></div>
   </form>
@@ -92,6 +109,26 @@ button:hover{filter:brightness(1.1)}
   try{l=localStorage.getItem("rtl_lang");}catch(e){}
   if(!L[l])l=(navigator.language||"en").slice(0,2);
   var s=L[l]||L.en;
+  var passwordVisibility={
+    de:["Passwort anzeigen","Passwort ausblenden"],
+    en:["Show password","Hide password"],
+    ja:["パスワードを表示","パスワードを隠す"],
+    zh:["显示密码","隐藏密码"],
+    es:["Mostrar contraseña","Ocultar contraseña"],
+    fr:["Afficher le mot de passe","Masquer le mot de passe"]
+  };
+  var labels=passwordVisibility[l]||passwordVisibility.en;
+  var password=document.getElementById("pwd");
+  var toggle=document.getElementById("pwd-toggle");
+  function setPasswordVisible(visible){
+    password.type=visible?"text":"password";
+    toggle.setAttribute("aria-pressed",String(visible));
+    toggle.setAttribute("aria-label",labels[0]);
+    toggle.title=labels[visible?1:0];
+  }
+  setPasswordVisible(false);
+  toggle.addEventListener("click",function(){setPasswordVisible(password.type==="password");});
+  window.addEventListener("pagehide",function(){setPasswordVisible(false);});
   // Name the tab after the switch: the hostname seen at the last login here,
   // otherwise the address, so several open switches can be told apart
   var host=null;

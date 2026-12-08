@@ -143,12 +143,15 @@ class Handler(SimpleHTTPRequestHandler):
             302, headers=(("Location", location), *headers)
         )
 
-    def _authenticated(self):
+    def _session_token(self):
         for item in self.headers.get("Cookie", "").split(";"):
             name, _, value = item.strip().partition("=")
             if name == "session" and value in sessions:
-                return True
-        return False
+                return value
+        return None
+
+    def _authenticated(self):
+        return self._session_token() is not None
 
     def _protected(self):
         if not self._authenticated():
@@ -224,6 +227,15 @@ class Handler(SimpleHTTPRequestHandler):
         global uploaded_config, state, started
 
         path = urlsplit(self.path).path
+
+        if path == "/logout":
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            sessions.discard(self._session_token())
+            return self._send(303, headers=(
+                ("Location", "/login.html"),
+                ("Set-Cookie", "session=; Path=/; Max-Age=0; SameSite=Strict"),
+                ("Cache-Control", "no-store"),
+            ))
 
         if path == "/login":
             form = self._read_urlencoded_form()

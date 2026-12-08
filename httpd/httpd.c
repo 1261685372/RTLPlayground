@@ -792,6 +792,10 @@ void handle_post(uint16_t body_off)
 		// Find end of request header
 		boundary[0] =NUL;
 		p = scan_header(p);
+		if (!strcmp(request_path, "logout")) {
+			session_logout();
+			return;
+		}
 		dbg_string("Boundary: >"); dbg_string_x(boundary); dbg_string("<\n");
 		if (!*p || !content_type) {
 			dbg_string("Bad Request!\n");
