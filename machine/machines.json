@@ -339,6 +339,11 @@
     "pcb": "FG_5GT_1SX_V1_1"
   },
   {
+    "machine": "RUIYING_RY_5GT_1SX_POE",
+    "friendly_name": "Ruiying RY-5GT-1SX-POE",
+    "pcb": "FG_5GT_1SX_V1_1"
+  },
+  {
     "machine": "RUIYING_RY_8GT_1SX",
     "friendly_name": "Ruiying RY-8GT-1SX",
     "pcb": "FG_8GT_1SX"
