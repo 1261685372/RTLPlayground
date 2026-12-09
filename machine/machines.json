@@ -102,6 +102,11 @@
     "pcb": "PCB_K0402W_V3_0"
   },
   {
+    "machine": "HISOURCE_HI_K0501WS_V1_0",
+    "friendly_name": "Hisource Hi-K0501WS",
+    "pcb": "PCB_K0501W_V1_0"
+  },
+  {
     "machine": "HISOURCE_HI_K0801WS",
     "friendly_name": "Hisource Hi-K0801WS",
     "pcb": "PCB_K0801W_V2_0"
