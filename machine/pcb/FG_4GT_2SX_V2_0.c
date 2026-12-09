@@ -58,5 +58,18 @@ __code const struct machine machine = {
 	};
 
 MACHINE_CUSTOM_INIT(
+	uint16_t pval;
+
 	REG_SET(RTL837X_REG_LED_GLB_IO_EN, 0x7624155b);
+
+	/* The right SFP cage is on SDS 0 and its 8B/10B receive pair is inverted
+	 * like the left cage (SDS 1), for which sds_init() sets the polarity
+	 * already. With the bit clear a 1G/2.5G module in the right cage links,
+	 * reports SIG_OK and SYNC_OK on the SerDes, and receives nothing at all:
+	 * the receiver decodes an inverted bit stream and drops every frame
+	 * before the MAC counters. 10G uses the 64B/66B polarity bit, which
+	 * sds_init() sets for SDS 0 as well, so 10G modules are not affected. */
+	sds_read(0, 0, 0);
+	pval = SFR_DATA_U16;
+	sds_write_v(0, 0, 0, pval | 0x200);
 )
