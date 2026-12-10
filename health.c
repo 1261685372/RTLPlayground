@@ -140,7 +140,9 @@ static void ph_line(__code const char *name, __xdata uint8_t id)
 
 void health_show(void) __banked
 {
-	__xdata uint8_t i;
+	/* Static, so that the loop counter does not need a byte of the direct RAM
+	 * overlay that the HEALTH profile does not have. */
+	static __xdata uint8_t i;
 
 	print_string("up ");
 	reg_read_m(RTL837X_REG_SEC_COUNTER);
@@ -179,15 +181,13 @@ void health_show(void) __banked
 	print_byte(i);
 	write_char('\n');
 
-	/* The TCP connection slot. One on this configuration; a build with more
-	 * has to say which slot each line is, so make that a visible decision. */
-#if UIP_CONNS != 1
-#error "health: the tcp dump prints a single slot, extend it for UIP_CONNS > 1"
-#endif
-	i = 0;
-	{
+	/* The TCP connection slots, one line pair each. Every line starts with the
+	 * slot number: UIP_CONNS is more than one as soon as a second application
+	 * (telnet next to the web UI) has a connection of its own. */
+	for (i = 0; i < UIP_CONNS; i++) {
 		print_string("tcp ");
-		print_string("st ");
+		print_byte(i);
+		print_string(" st ");
 		print_byte(uip_conns[i].tcpstateflags);
 		print_string(" tmr ");
 		print_byte(uip_conns[i].timer);

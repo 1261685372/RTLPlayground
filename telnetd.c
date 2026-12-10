@@ -85,13 +85,16 @@ static void telnet_byte(uint8_t value)
 		session.output[session.output_end++] = value;
 }
 
-static void telnet_text(__code const char *s)
+/* Reentrant so that the parameters stay on the stack instead of the direct RAM
+ * overlay: the HEALTH profile has no spare byte of the 128 bytes left, and the
+ * second TCP slot (telnet) put these two over the edge. */
+static void telnet_text(__code const char *s) __reentrant
 {
 	while (*s)
 		telnet_byte(*s++);
 }
 
-static void telnet_option(uint8_t command, uint8_t option)
+static void telnet_option(uint8_t command, uint8_t option) __reentrant
 {
 	telnet_byte(TN_IAC);
 	telnet_byte(command);
