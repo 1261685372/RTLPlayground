@@ -492,6 +492,7 @@ var LANG = {
         sy_pw_q: "Change admin password?",
         sy_pw_d: "Takes effect immediately for new logins. Save to flash to persist.",
         sy_reboot_q: "Reboot the switch?",
+        sy_reboot_interrupt: "Network traffic will be briefly interrupted while the switch reboots.",
         sy_reboot_d: "There are UNSAVED changes and they will be lost. Save to flash first if you want to keep them.",
         sy_rebooting: "Rebooting, reconnect in about 20 s",
         sy_bytes: "bytes",
@@ -1026,6 +1027,7 @@ var LANG = {
         sy_pw_q: "修改管理员密码?",
         sy_pw_d: "对新的登录立即生效。如需保留请保存到 Flash。",
         sy_reboot_q: "重启交换机?",
+        sy_reboot_interrupt: "重启期间，网络连接会暂时中断。",
         sy_reboot_d: "存在未保存的更改，重启后将丢失。如需保留请先保存到 Flash。",
         sy_rebooting: "正在重启，约 20 秒后重新连接",
         sy_bytes: "字节",
@@ -4769,7 +4771,9 @@ function sysConsole() {
     $("sy-cmd").type = "text";
 }
 $("sy-reboot").addEventListener("click", function() {
-    confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
+    var detail = t("sy_reboot_interrupt");
+    if (S.dirty) detail += " " + t("sy_reboot_d");
+    confirmModal(t("sy_reboot_q"), detail, function() {
         api("/reset").catch(function() {});
         toast(t("sy_rebooting"), "ok");
     });
