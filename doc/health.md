@@ -17,7 +17,9 @@ cmd  max 02 slow 0x0001
 lldp max 00 slow 0x0000
 cpu busy 3% max 41%
 sp 80 untouched 62
-tcp st 00 tmr 00 rtx 00 rto 00 len 0x0000 mss 0x05b4
+tcp 00 st 00 tmr 00 rtx 00 rto 00 len 0x0000 mss 0x05b4
+  lport 0x0000 rport 0x0000 rip 0x0000 0x0000
+tcp 01 st 00 tmr 00 rtx 00 rto 00 len 0x0000 mss 0x05b4
   lport 0x0000 rport 0x0000 rip 0x0000 0x0000
 httpd left 0x0000 entry 00 stp 01 mvlan 0x0002
 ```
@@ -82,15 +84,13 @@ which is the closest thing to a high-water mark this hardware offers. A
 shrinking `untouched` across dumps means something is reaching deeper than
 anything before it.
 
-## The TCP slot
+## The TCP slots
 
-The connection table is printed whole, one slot per pair of lines: TCP
-state (3 is ESTABLISHED, 0 closed), retransmission timer and counter, bytes
-in flight, negotiated MSS, then the ports and the peer address. With a
-single slot serving the entire web interface, one glance answers the
-question every management outage starts with: who is holding it. A slot
-showing state 3 with nothing in flight and a peer that no longer answers is
-a connection whose owner went away.
+The connection table shows one pair of lines per slot. Slot `00` serves HTTP
+and slot `01` serves Telnet. The first line shows the slot number, TCP state
+flags, retransmission timer and counter, bytes in flight, and negotiated MSS.
+The second line shows the ports and peer address. The low four bits of the
+state flags are `03` for an established connection and `00` for a closed slot.
 
 `httpd left` and `entry` describe the file transfer the web server believes
 it is in the middle of, and the trailing flags show whether STP is running
