@@ -68,6 +68,23 @@
     `0x00` bit 9), the same way `PCB_K0402W_V3_0` does it. Verified on hardware with a 1G and a
     2.5G GPON stick: with the bit cleared `RxGood` freezes and the module stops
     answering, with the bit set `RxGood` climbs with the traffic.
+  - The speed set with `sfp <slot> <speed>` was lost at the next power cycle:
+    `sfp` was missing from the list of commands the configuration replay
+    accepts, so the web UI silently dropped the line when it merged and saved
+    the running configuration, and the port went back to the rate the module
+    declares. `sfp <slot> <speed>` is part of the startup configuration now. The
+    hint on the port panel said the setting was not saved; it says the opposite
+    now.
+  - Huawei MA5671A GPON sticks were driven at 1000M. The host side of these
+    sticks runs 2500BASE-X, but their EEPROM declares `1000BASE-X` as the
+    signalling rate (byte 12 = `0x0c`), so `sfp_rate_to_sds_config()` selected
+    1000BASE-X and the link came up as a 1G link. The EEPROM is write protected
+    from the host, so this cannot be corrected on the module. A new quirk bit
+    `SFP_QUIRK_2G5` forces 2500BASE-X for the MA5671A; it only overrides a rate
+    that maps to 1000BASE-X, and an explicit `sfp <slot> <speed>` still wins.
+    Verified on hardware on an SKS3200M-8GPY1XF (port 9) without any `sfp` line
+    in the startup configuration: `sds` reports `0x0acd` (SDS 1 = `0x16`,
+    2500BASE-X) and the port passes traffic at 2.5G.
 
 - 10G RJ45 ports (RTL8261BE)
   - On the Hasivo S600WP-4GT-2XGT-SE the ports linked but received nothing. They now receive at 1G,
