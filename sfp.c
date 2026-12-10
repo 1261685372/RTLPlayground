@@ -37,6 +37,8 @@ __xdata uint8_t sfp_wake_pending[2];
 
 __code enum sfp_quirk {
 	SFP_QUIRK_DDM = (1 << 0),
+	// Module advertises 1000BASE-X in its EEPROM but runs 2500BASE-X on the host side
+	SFP_QUIRK_2G5 = (1 << 1),
 };
 
 struct sfp_quirk_entry {
@@ -47,6 +49,11 @@ struct sfp_quirk_entry {
 
 static __code const struct sfp_quirk_entry sfp_quirk_table[] = {
 	{ "QSFPTEK", "QT-SFP+-T", SFP_QUIRK_DDM },
+	// GPON ONT sticks: the host side runs 2500BASE-X, but the EEPROM only
+	// declares 1000BASE-X (signalling rate 0xc), so the port would come up at
+	// 1G. On the MA5671A the EEPROM data is read-only from the host, so this
+	// cannot be corrected by editing the module.
+	{ "HUAWEI", "MA5671A", SFP_QUIRK_2G5 },
 };
 
 
@@ -191,7 +198,14 @@ static bool sfp_module_read(uint8_t sfp)
 		return false;
 
 	sfp_apply_quirks(sfp);
-	sds_pcs_config(sfp, sfp_rate_to_sds_config(rate), true);
+	// Do not overrule a speed set explicitly with "sfp <slot> <speed>"
+	if (sfp_speed[sfp] == SFP_SPEED_AUTO && (sfp_quirks[sfp] & SFP_QUIRK_2G5) &&
+	    sfp_rate_to_sds_config(rate) == SDS_1000BASEX) {
+		print_string("  SFP quirk: forcing 2500BASE-X\n");
+		sds_pcs_config(sfp, SDS_2500BASEX, true);
+	} else {
+		sds_pcs_config(sfp, sfp_rate_to_sds_config(rate), true);
+	}
 
 	return true;
 }
