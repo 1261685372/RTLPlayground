@@ -545,7 +545,7 @@ var LANG = {
         nav_l2: "IP/MAC 表",
         nav_mirror: "端口镜像",
         nav_isolate: "端口隔离",
-        nav_lag: "LAG",
+        nav_lag: "端口汇聚",
         nav_eee: "EEE",
         nav_bw: "带宽限制",
         nav_system: "系统",
@@ -866,7 +866,7 @@ var LANG = {
         iso_intro: "从某个端口进入的以太网帧，只能通过该行中勾选的端口转发出去。端口隔离在转发之前生效，因此，无论 MAC 地址表中如何记录，未勾选的端口都无法直接访问。",
         iso_legend: "端口自身对应的单元格始终允许。端口号显示为红色，表示该端口尚未完全开放。",
         lag_hash: "哈希:",
-        lag_note: "LAG 至少需要一个成员才能保存到启动配置；应用空组将清除该组。",
+        lag_note: "端口汇聚组至少需要一个成员端口才能保存到启动配置。应用空组将清除该组。",
         lacp_heading: "LACP (802.3ad)",
         lag_mode: "模式",
         lag_static: "静态",
@@ -879,7 +879,7 @@ var LANG = {
         lacp_rxstate: "接收状态",
         lacp_rx: "已接收的 LACPDU",
         lacp_psys: "对端系统",
-        lag_clear_q: "清除 LAG {n}?",
+        lag_clear_q: "清除端口汇聚组 {n}？",
         lag_clear_d: "所有成员端口恢复正常工作。",
         e_title: "节能以太网 (EEE)",
         e_adv: "本端通告",
@@ -2138,7 +2138,7 @@ function dashPollTopology() {
                     var state = group.type === "lacp" ?
                         (group.active_members.includes(port) ? "LACP" : t("lacp_neg")) :
                         t("lag_static");
-                    groups[port] = "LAG " + (group.lagNum + 1) + " · " + state;
+                    groups[port] = t("nav_lag") + " " + (group.lagNum + 1) + " · " + state;
                 });
             });
             dashLags = groups;
@@ -3858,7 +3858,7 @@ function buildLag() {
     if (w.children.length) return;
     for (var g = 1; g <= 4; g++)(function(g) {
         var card = h("div", { class: "card" });
-        card.appendChild(h("h2", { text: "LAG " + g }));
+        card.appendChild(h("h2", { text: t("nav_lag") + " " + g }));
         var mr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px", class: "small" });
         mr.appendChild(h("span", { class: "mut", text: t("lag_mode") }));
         var ms = h("select", { class: "in", id: "lgm" + g });
