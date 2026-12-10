@@ -289,6 +289,11 @@
     "pcb": "PCB_K0402W_V3_0"
   },
   {
+    "machine": "MIMC_D8S1TX",
+    "friendly_name": "MIMC_D8S1TX(P)",
+    "pcb": "PCB_K0801W_V2_0"
+  },
+  {
     "machine": "MOKERLINK_2G040210GSM",
     "friendly_name": "MokerLink 2G040210GSM",
     "pcb": "2M_PCB43_V1_1"
