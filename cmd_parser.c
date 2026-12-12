@@ -2636,10 +2636,19 @@ void cmd_parser(void) __banked
 				igmp_show();
 			else if (cmd_compare(1, "status"))
 				print_string(igmpEnabled ? "IGMP on\n" : "IGMP off\n");
-			else if (cmd_compare(1, "router"))
+			else if (cmd_compare(1, "fastleave")) {
+				if (cmd_words_len == 2)
+					print_string(igmp_fast_leave ? "IGMP fastleave on\n" : "IGMP fastleave off\n");
+				else if (cmd_compare(2, "on"))
+					igmp_fast_leave = 1;
+				else if (cmd_compare(2, "off"))
+					igmp_fast_leave = 0;
+				else
+					cmd_error("igmp fastleave [on|off]\n");
+			} else if (cmd_compare(1, "router"))
 				parse_igmp_router();
 			else {
-				cmd_error("igmp on|off|show|status|router\n");
+				cmd_error("igmp on|off|show|status|fastleave [on|off]|router\n");
 			}
 		} else if (cmd_compare(0, "mld")) {
 			if (cmd_words_len == 2 && cmd_compare(1, "on"))

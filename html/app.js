@@ -394,6 +394,31 @@ var LANG = {
         igmp_router_ports: "Multicast forwarding ports",
         igmp_router_static: "Static forwarding ports",
         igmp_router_note: "When snooping is enabled, static router ports receive IGMP reports and leave messages for their VLAN.",
+        igmp_fastleave: "Fast leave",
+        igmp_fastleave_note: "With fast leave on, a Leave removes the port from the forwarding table at once. Turn it off to keep the port until membership ages out. Use only on ports with a single listener.",
+        igmp_table_title: "Multicast forwarding table",
+        igmp_refresh_hint: "(auto-refresh every 3s)",
+        igmp_table_note: "Ingress is the physical port where multicast packets were sniffed; member ports come from the IGMP snooping table (ports receiving the group). If no members are learned, the sniffed packet count is shown instead.",
+        igmp_col_group: "Group",
+        igmp_col_source: "Source IP",
+        igmp_col_ingress: "Ingress / querier",
+        igmp_col_members: "Members (watching)",
+        igmp_col_idx: "Entry",
+        igmp_activity_title: "Broadcast / multicast activity",
+        igmp_activity_note: "Rates come from MIB counters. The port with the highest broadcast RX rate is the likely broadcast ingress.",
+        igmp_col_port: "Port",
+        igmp_col_rx_bcast: "Broadcast in",
+        igmp_col_tx_bcast: "Broadcast out",
+        igmp_col_rx_mcast: "Multicast in",
+        igmp_col_tx_mcast: "Multicast out",
+        igmp_col_hint: "Hint",
+        igmp_loop_warn: "Possible broadcast storm / loop detected on port(s): {p}. Check cabling and enable STP.",
+        igmp_no_groups: "No learned or sniffed multicast groups",
+        igmp_sniffed: "sniffed / flooded",
+        igmp_hits: "{n} pkt",
+        igmp_collecting: "collecting...",
+        igmp_likely_ingress: "likely broadcast ingress",
+        igmp_idle: "idle",
         nav_mld: "MLD Snooping",
         mld_router_note: "Static router ports apply switch-wide to MLDv1 hardware snooping. Clear all selections to remove the static ports.",
         "nav_dhcp-snooping": "DHCP Snooping",
@@ -933,6 +958,31 @@ var LANG = {
         igmp_router_ports: "组播转发端口",
         igmp_router_static: "静态转发端口",
         igmp_router_note: "启用侦听后，静态路由器端口会接收所属 VLAN 的 IGMP 成员报告和离开报文。",
+        igmp_fastleave: "IGMP 快速离开",
+        igmp_fastleave_note: "开启后，端口收到离组报文会立即从转发表删除；关闭后成员会保留到老化超时。仅在端口下只有一个接收者时建议开启。",
+        igmp_table_title: "组播转发表",
+        igmp_refresh_hint: "（每 3 秒自动刷新）",
+        igmp_table_note: "入口为侦听到组播报文的物理端口；成员口来自 IGMP 学习表，即正在接收该组的端口。未学习到成员时，显示侦听到的报文数。",
+        igmp_col_group: "组播组",
+        igmp_col_source: "源 IP",
+        igmp_col_ingress: "入口 / 查询口",
+        igmp_col_members: "成员口（谁在看）",
+        igmp_col_idx: "表项",
+        igmp_activity_title: "广播 / 组播活动",
+        igmp_activity_note: "速率由 MIB 计数器差分得到；广播接收速率最高的端口通常是广播进入端口。",
+        igmp_col_port: "端口",
+        igmp_col_rx_bcast: "广播入",
+        igmp_col_tx_bcast: "广播出",
+        igmp_col_rx_mcast: "组播入",
+        igmp_col_tx_mcast: "组播出",
+        igmp_col_hint: "提示",
+        igmp_loop_warn: "端口 {p} 可能存在广播风暴或自环，请检查网线环路并开启 STP。",
+        igmp_no_groups: "暂无学习到或侦听到的组播组",
+        igmp_sniffed: "报文侦听 / 泛洪",
+        igmp_hits: "{n} 包",
+        igmp_collecting: "采样中...",
+        igmp_likely_ingress: "疑似广播入口",
+        igmp_idle: "空闲",
         nav_mld: "MLD 侦听",
         mld_router_note: "静态路由器端口在全交换机的 MLDv1 硬件侦听中生效。取消全部勾选可清除静态端口。",
         "nav_dhcp-snooping": "DHCP 侦听",
@@ -1302,6 +1352,7 @@ var CONF_CMDS = [
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+filter\s+(on|off)$/,
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+p2p\s+(auto|on|off)$/,
     /^(igmp|mld)\s+(on|off)$/,
+    /^igmp\s+fastleave\s+(on|off)$/,
     /^igmp\s+router\s+\d{1,4}\s+(?:delete|\d(?:\s+\d)*)$/,
     /^mld\s+router\s+(?:off|\d(?:\s+\d)*)$/,
     /^mtu\s+\d+\s+\d+$/,
@@ -4656,35 +4707,57 @@ $("sy-apply").addEventListener("click", function() {
     var apply = $(protocol + "-apply");
     var busy = false;
 
-    function update(command) {
+    var fast = protocol === "igmp" ? $("igmp-fastleave") : null;
+
+    function readStatus() {
+        var name = protocol.toUpperCase();
+        return postCmd(protocol + " status", true).then(function(response) {
+            var value = response.body.trim();
+            if (value !== name + " on" && value !== name + " off")
+                throw new Error(t("t_failed", {c: protocol + " status"}));
+            input.checked = value === name + " on";
+        }).then(function() {
+            if (!fast) return;
+            return postCmd("igmp fastleave", true).then(function(response) {
+                var value = response.body.trim();
+                if (value !== "IGMP fastleave on" && value !== "IGMP fastleave off")
+                    throw new Error(t("t_failed", {c: "igmp fastleave"}));
+                fast.checked = value === "IGMP fastleave on";
+            });
+        });
+    }
+
+    function update(commands) {
         if (busy) return;
         busy = input.disabled = apply.disabled = true;
+        if (fast) fast.disabled = true;
+        var chain = Promise.resolve();
+        (commands || []).forEach(function(command) {
+            chain = chain.then(function() { return postCmd(command); });
+        });
         var readable = false;
-        var status = protocol + " status";
-        var request = command ? postCmd(command) : Promise.resolve();
-        request.catch(function(error) {
+        chain.catch(function(error) {
             toast(error.message, "err");
         }).then(function() {
-            return postCmd(status, true);
-        }).then(function(response) {
-            var value = response.body.trim();
-            var name = protocol.toUpperCase();
-            if (value !== name + " on" && value !== name + " off")
-                throw new Error(t("t_failed", {c: status}));
-            input.checked = value === name + " on";
+            return readStatus();
+        }).then(function() {
             readable = true;
         }).catch(function(error) {
             toast(error.message, "err");
         }).finally(function() {
             busy = false;
             input.disabled = !readable;
+            if (fast) fast.disabled = !readable;
             apply.disabled = true;
         });
     }
 
     input.addEventListener("change", function() { apply.disabled = false; });
+    if (fast) fast.addEventListener("change", function() { apply.disabled = false; });
     apply.addEventListener("click", function() {
-        update(protocol + (input.checked ? " on" : " off"));
+        var commands = [protocol + (input.checked ? " on" : " off")];
+        if (fast) commands.push("igmp fastleave " + (fast.checked ? "on" : "off"));
+        update(commands);
     });
     function refresh() {
         update();
@@ -4692,7 +4765,15 @@ $("sy-apply").addEventListener("click", function() {
         else loadMldRouters();
     }
     $(protocol + "-refresh").addEventListener("click", refresh);
-    tabHooks[protocol] = {enter: refresh};
+    tabHooks[protocol] = {
+        enter: function() {
+            refresh();
+            if (protocol === "igmp") startIgmpMonitor();
+        },
+        leave: function() {
+            if (protocol === "igmp") stopIgmpMonitor();
+        }
+    };
 });
 
 var igmpRouterSettings = $("igmp-router-settings"),
@@ -4780,6 +4861,174 @@ igmpRouterApply.addEventListener("click", function() {
     var ports = pickedRouterPorts(igmpRouterPicks);
     if (ports.length) loadIgmpRouters("igmp router " + igmpRouterVlan.value + " " + ports.join(" "));
 });
+
+var igmpPoller = null,
+    igmpPrev = null,
+    igmpPrevAt = 0;
+
+function igmpPortText(port) {
+    var p = (S.ports || []).find(function(x) { return x.port === port; });
+    return p ? portLabel(p) : String(port);
+}
+
+function renderIgmpGroups(data) {
+    var body = $("igmp-mc-table").tBodies[0];
+    body.replaceChildren();
+    var groups = data.groups || [];
+    if (!groups.length) {
+        var empty = body.insertRow().insertCell();
+        empty.colSpan = 5;
+        empty.textContent = t("igmp_no_groups");
+        return;
+    }
+    var queriers = (data.querier || []).map(igmpPortText).join(", ");
+    groups.forEach(function(group) {
+        var row = body.insertRow();
+        row.insertCell().textContent = group.ip;
+        row.insertCell().textContent = group.source && group.source !== "0.0.0.0" ? group.source : "*";
+        row.insertCell().textContent = group.ingress !== null && group.ingress !== undefined
+            ? igmpPortText(group.ingress) : (queriers || "-");
+        row.insertCell().textContent = (group.members || []).map(igmpPortText).join(", ")
+            || (group.hits ? t("igmp_sniffed") : "-");
+        row.insertCell().textContent = group.hits
+            ? t("igmp_hits", {n: group.hits}) : (group.idx || "-");
+    });
+}
+
+function renderIgmpActivity(data, seconds) {
+    var body = $("igmp-activity-table").tBodies[0];
+    var warn = $("igmp-loop-warning");
+    var ports = data.ports || [];
+    var ready = igmpPrev && seconds > 0.2;
+    var rates = {};
+    var maxPort = null, maxRate = 0;
+
+    ports.forEach(function(p) {
+        var prev = ready && igmpPrev[p.port] ? igmpPrev[p.port] : null;
+        var r = {
+            rxBcast: ready && prev ? counterRate(p.rx_bcast, prev.rx_bcast, seconds) : null,
+            txBcast: ready && prev ? counterRate(p.tx_bcast, prev.tx_bcast, seconds) : null,
+            rxMcast: ready && prev ? counterRate(p.rx_mcast, prev.rx_mcast, seconds) : null,
+            txMcast: ready && prev ? counterRate(p.tx_mcast, prev.tx_mcast, seconds) : null
+        };
+        rates[p.port] = r;
+        if (r.rxBcast !== null && r.rxBcast > maxRate) {
+            maxRate = r.rxBcast;
+            maxPort = p.port;
+        }
+    });
+
+    body.replaceChildren();
+    ports.forEach(function(p) {
+        var r = rates[p.port];
+        var row = body.insertRow();
+        row.insertCell().textContent = igmpPortText(p.port);
+        row.insertCell().textContent = ready ? fmtPps(r.rxBcast) : t("igmp_collecting");
+        row.insertCell().textContent = ready ? fmtPps(r.txBcast) : t("igmp_collecting");
+        row.insertCell().textContent = ready ? fmtPps(r.rxMcast) : t("igmp_collecting");
+        row.insertCell().textContent = ready ? fmtPps(r.txMcast) : t("igmp_collecting");
+        var hint = !ready ? t("igmp_collecting")
+            : r.rxBcast > 300 ? t("igmp_likely_ingress")
+            : p.port === maxPort && maxRate > 0 ? t("igmp_likely_ingress")
+            : t("igmp_idle");
+        row.insertCell().textContent = hint;
+    });
+
+    if (ready && maxRate > 300) {
+        warn.style.display = "block";
+        warn.textContent = t("igmp_loop_warn", {p: igmpPortText(maxPort)});
+    } else {
+        warn.style.display = "none";
+        warn.textContent = "";
+    }
+
+    var snapshot = {};
+    ports.forEach(function(p) {
+        snapshot[p.port] = {
+            rx_bcast: p.rx_bcast, tx_bcast: p.tx_bcast,
+            rx_mcast: p.rx_mcast, tx_mcast: p.tx_mcast
+        };
+    });
+    igmpPrev = snapshot;
+    igmpPrevAt = performance.now();
+}
+
+function igmpCounterHex(rows, name) {
+    for (var i = 0; i < rows.length; i++)
+        if (rows[i][0] === name)
+            return "0x" + rows[i][1].toString(16);
+    return "0x0";
+}
+
+function igmpParseShow(body) {
+    var querier = [], groups = [], byIp = {};
+    function group(ip) {
+        if (!byIp[ip]) {
+            byIp[ip] = {ip: ip, source: "0.0.0.0", ingress: null, hits: 0, idx: "-", members: []};
+            groups.push(byIp[ip]);
+        }
+        return byIp[ip];
+    }
+    (body || "").split(/\r?\n/).forEach(function(line) {
+        var m = line.match(/^QUERIER((?:\s+\d+)*)\s*$/);
+        if (m) {
+            querier = (m[1].match(/\d+/g) || []).map(Number);
+            return;
+        }
+        m = line.match(/^MCACT (\d{1,3}(?:\.\d{1,3}){3}) (\d+) (\d+)\s*$/);
+        if (m) {
+            var sniffed = group(m[1]);
+            sniffed.ingress = Number(m[2]);
+            sniffed.hits = Number(m[3]);
+            if (!sniffed.members.length) sniffed.idx = "";
+            return;
+        }
+        m = line.match(/^L3MC (\d{1,3}(?:\.\d{1,3}){3}) idx (\d+) (\d+) members((?:\s+\d+)*)\s*$/);
+        if (m) {
+            var learned = group(m[1]);
+            learned.idx = String((Number(m[2]) << 8) + Number(m[3]));
+            learned.members = (m[4].match(/\d+/g) || []).map(Number);
+        }
+    });
+    return {querier: querier, groups: groups};
+}
+
+function igmpMonitor() {
+    return (S.n ? Promise.resolve() : pollStatus()).then(function() {
+        var ports = (S.ports || []).map(function(p) { return p.port; });
+        return Promise.all([postCmd("igmp show", true)].concat(ports.map(function(port) {
+            return getJSON("/counters.json?port=" + port);
+        }))).then(function(results) {
+            var show = igmpParseShow((results[0] && results[0].body) || "");
+            var stats = {ports: []};
+            ports.forEach(function(port, i) {
+                var rows = decodeCounters(results[i + 1] || []);
+                stats.ports.push({
+                    port: port,
+                    rx_bcast: igmpCounterHex(rows, "Interface in Broadcast Pkts"),
+                    tx_bcast: igmpCounterHex(rows, "Interface out Broadcast Pkts"),
+                    rx_mcast: igmpCounterHex(rows, "Interface in Multicast Pkts"),
+                    tx_mcast: igmpCounterHex(rows, "Interface out Multicast Pkts")
+                });
+            });
+            var now = performance.now();
+            var seconds = igmpPrevAt ? (now - igmpPrevAt) / 1000 : 0;
+            renderIgmpGroups({groups: show.groups, querier: show.querier});
+            renderIgmpActivity(stats, seconds);
+        });
+    });
+}
+
+function startIgmpMonitor() {
+    igmpMonitor().catch(function() {});
+    if (!igmpPoller)
+        igmpPoller = new Poller(function() { return igmpMonitor().catch(function() {}); }, 3000);
+    igmpPoller.start();
+}
+
+function stopIgmpMonitor() {
+    if (igmpPoller) igmpPoller.stop();
+}
 
 var mldRouterSettings = $("mld-router-settings"),
     mldRouterPicks = $("mld-router-picks"),
@@ -5197,7 +5446,7 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^igmp\s+router\s+\d{1,4}\b/, /^mld\s+router\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^igmp\s+fastleave\b/, /^igmp\s+router\s+\d{1,4}\b/, /^mld\s+router\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
 var CONF_TOGGLE = [/^(igmp|mld)\s+(on|off)$/, /^(poe port [1-8]) (on|off)$/, /^(dot1x)\s+(on|off)$/, /^(led (?:panel|ports))\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog|telnet)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];

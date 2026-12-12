@@ -17,6 +17,7 @@
 
 extern __xdata uint8_t igmpEnabled;
 extern __xdata uint8_t mld_enabled;
+extern __xdata uint8_t igmp_fast_leave;
 
 void mld_set(uint8_t enabled) __banked;
 void igmp_setup(void) __banked;

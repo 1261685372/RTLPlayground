@@ -21,9 +21,11 @@
 #define PMASK_6		0x1f8
 #define PMASK_CPU	((uint16_t)(1 << CPU_LOGICAL_PORT))
 
-// Defines a port mask for dropping all packets on Lookup-miss
+// Defines a port mask for dropping or trapping all packets on Lookup-miss
 #define LOOKUP_MISS_DROP_6  0x00015540
 #define LOOKUP_MISS_DROP_9  0x00015555
+#define LOOKUP_MISS_TRAP_6  0x0002aa80
+#define LOOKUP_MISS_TRAP_9  0x0002aaaa
 #define LOOKUP_MISS_FLOOD   0x00000000
 
 /* Buffer for serial input, SBUF_SIZE must be power of 2 < 256
