@@ -115,8 +115,13 @@ For testing the following commands are provided on the serial console:
 > igmp [on/off]
   Enables or disables IGMP
 
+> igmp fastleave [on/off]
+  Shows or sets fast leave. Enabled by default; with it on, a Leave removes
+  the port from the forwarding table immediately.
+
 > igmp show
-  Shows information on IGMP
+  Shows information on IGMP, including the learned/observed multicast groups
+  (see "Multicast visibility" below).
 ```
 
 ## LAG configuration via the Web Interface
@@ -158,3 +163,73 @@ and after some synchronization, the video should start playing.
 
 Stopping vlc should also switching of the IP-MC frames to the listening device, i.e. the port-leds
 should stop flickering.
+
+
+## Multicast visibility
+
+The Multicast web page (IGMP tab) shows what is happening on the wire, in addition
+to the on/off settings. It is driven entirely by data already available on the
+device: `igmp show` from the console and the per-port MIB counters from
+`/counters.json`. No extra firmware endpoint was added, so the extra visibility
+has no impact on the 8051's tight internal RAM budget.
+
+Two tables are presented:
+
+ * **Multicast forwarding table** — the learned group memberships. This is the
+   L3MC table of the ASIC, read back with `TBL_LUTREAD_NEXT_L3MC`. Each row shows
+   the group address, source, ingress/querier port, the member ports currently
+   receiving the group ("who is watching") and the table index. Ports are shown
+   as physical port numbers. Groups that appear here are ones a host joined with
+   an IGMP Report.
+ * **Broadcast / multicast activity** — a passive listener view. Rates are
+   derived from the MIB counters `Interface in/out Broadcast Pkts` and
+   `Interface in/out Multicast Pkts`, sampled every 3 seconds. The port with the
+   highest broadcast ingress rate is flagged as the likely broadcast ingress; a
+   rate above 300 pkt/s raises a possible storm/loop warning. Both tables refresh
+   every 3 seconds while the tab is visible and the page is being used.
+
+Some multicast traffic (SSDP/UPnP on 239.255.255.250, mDNS on 224.0.0.251,
+LLMNR on 224.0.0.252, etc.) uses a group address without the sender ever issuing
+an IGMP Report. Such groups never enter the L3MC forwarding table. To make them
+visible anyway, unknown IPv4 multicast frames trapped to the CPU are recorded in
+a small 16-entry passive table and printed by `igmp show` as:
+
+```
+MCACT <group-ip> <physical-ingress-port> <hits>
+```
+
+`hits` is a saturating counter (max 255) that resets on reboot. The web UI uses
+these lines to show "sniffed / flooded" groups alongside the learned entries,
+using the learned querier port as the ingress when no explicit ingress is known.
+Note that link-local groups (224.0.0.0/24) are flooded by the ASIC per RFC 4541
+and therefore intentionally never become L3MC members.
+
+`igmp show` also prints diagnostic counters used to trace the learning pipeline:
+
+```
+DG rxmc=<a> igmp=<b> q=<c> rep=<d> gateDrop=<e> snoop=<f> learn=<g> valid=<h> hit=<i> write=<j>
+V3 rec=<k> skip=<l> lastskip=<ip>
+QUERIER <physical ports...>
+L3MC <group-ip> idx <hi> <lo> members <physical ports...>
+```
+
+`DG` counts, in order: IPv4 multicast frames reaching the handler, frames with
+IP protocol IGMP, Queries, Reports/Leaves, frames dropped by the VLAN/IGMP gate,
+frames reaching `igmp_snoop()`, `igmp_learn()` calls, calls with a valid group,
+table lookups that hit, and table writes. `V3` counts IGMPv3 group records parsed
+and skipped. These counters saturate at 65535 and reset on reboot. A `L3RAW`
+line is only printed for empty table slots to aid future hardware debugging.
+
+Two details are worth pointing out about interpreting the tables:
+
+ * Port masks in the L3MC table and in the querier mask are logical port bits;
+   they are translated to physical port numbers before being printed, so the
+   numbers match the other web pages and the port labels on the device.
+ * The walker `TBL_LUTREAD_NEXT_L3MC` wraps around to the first valid entry at
+   the end of the table. `igmp show` de-duplicates by index so each group is
+   printed once.
+
+Because the underlying tables are event-driven (a Report writes a member, a
+Leave removes one), the data itself updates immediately. The 3-second interval
+is only how often the web page re-reads and re-renders it; with the tab hidden or
+after a period of inactivity the polling pauses to save resources.
