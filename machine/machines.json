@@ -294,6 +294,11 @@
     "pcb": "2088501190"
   },
   {
+    "machine": "MERCUSYS_MS108GS_M2",
+    "friendly_name": "Mercusys MS108GS-M2",
+    "pcb": "2030501262"
+  },
+  {
     "machine": "MIMC_D4S2TX",
     "friendly_name": "MIMC D4S2TX(P)",
     "pcb": "PCB_K0402W_V3_0"
