@@ -20,7 +20,13 @@ uint8_t sfr_data[4];
 volatile uint8_t SFR_DATA_24, SFR_DATA_16, SFR_DATA_8, SFR_DATA_0;
 
 static int verbose = 0;
-void print_string(const char *s) { if (verbose) fputs(s, stdout); }
+static int activity_rows, off_messages, reg_reads;
+void print_string(const char *s)
+{
+	if (!strcmp(s, "MCACT ")) activity_rows++;
+	if (!strcmp(s, "IGMP off\n")) off_messages++;
+	if (verbose) fputs(s, stdout);
+}
 void print_byte(uint8_t b) { if (verbose) printf("%02x", b); }
 void print_short(uint16_t v) { if (verbose) printf("%04x", v); }
 void itoa(uint8_t v) { if (verbose) printf("%u", v); }
@@ -38,6 +44,7 @@ void reg_read(uint16_t reg)
 	static const uint8_t empty[4];
 	const uint8_t *data = reg == RTL837X_IGMP_ROUTER_PORT ? router_register : empty;
 
+	reg_reads++;
 	SFR_DATA_24 = data[0];
 	SFR_DATA_16 = data[1];
 	SFR_DATA_8 = data[2];
@@ -630,6 +637,28 @@ int main(int argc, char **argv)
 	CHECK(protocol_actions == (IGMP_TRAP | MLD_V1_FLOOD | MLD_V2_FLOOD) && !mld_engine &&
 	      lut == 1 && lm_act == LOOKUP_MISS_TRAP_9,
 	      "disabling MLD preserves an active IPv4 querier and lookup");
+
+	build(2, mdns, 0, none);
+	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
+	igmp_packet_handler();
+	igmp_show();
+	CHECK(activity_rows > 0, "enabled: show captured multicast activity");
+
+	igmp_setup();
+	reg_reads = tbl_writes = activity_rows = off_messages = 0;
+	igmp_show();
+	CHECK(off_messages == 1 && !activity_rows, "disabled: show only the off status");
+	CHECK(!reg_reads && !tbl_writes, "disabled: show skips register reads and table commands");
+
+	igmp_enable();
+	activity_rows = 0;
+	igmp_show();
+	CHECK(!activity_rows, "re-enabled: no stale multicast activity");
+	build(2, mdns, 0, none);
+	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
+	igmp_packet_handler();
+	igmp_show();
+	CHECK(activity_rows == 1, "re-enabled: capture fresh activity");
 
 	if (fails) {
 		printf("test_igmp: %d FAILED\n", fails);

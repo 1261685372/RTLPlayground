@@ -252,6 +252,8 @@ void igmp_setup(void) __banked
 {
 	print_string("igmp_setup called\n");
 	igmpEnabled = 0;
+	memset((__xdata uint8_t *)mc_sniff, 0, sizeof(mc_sniff));
+	mc_sniff_next = 0;
 	igmp_rports = 0;
 	igmp_filter();
 	REG_SET(RTL837X_IPV6_PORT_MC_LM_ACT, LOOKUP_MISS_FLOOD);
@@ -331,6 +333,10 @@ void igmp_enable(void) __banked
  */
 void igmp_show(void) __banked
 {
+	if (!igmpEnabled) {
+		print_string("IGMP off\n");
+		return;
+	}
 	print_string("igmp_show called\n");
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
 		write_char('0' + i); write_char(':');
