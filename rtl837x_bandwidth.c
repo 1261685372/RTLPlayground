@@ -7,6 +7,8 @@
 #include "rtl837x_bandwidth.h"
 #include "machine.h"
 
+#pragma codeseg BANK5
+#pragma constseg BANK5
 
 extern __xdata uint8_t sfr_data[4];
 

@@ -10,8 +10,8 @@
 #include "page_impl.h"
 #include "debug.h"
 
-#pragma codeseg BANK4
-#pragma constseg BANK4
+#pragma codeseg BANK5
+#pragma constseg BANK5
 
 extern __code const struct machine machine;
 extern __xdata uint8_t outbuf[TCP_OUTBUF_SIZE];
