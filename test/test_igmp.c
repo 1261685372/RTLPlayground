@@ -20,9 +20,16 @@ uint8_t sfr_data[4];
 volatile uint8_t SFR_DATA_24, SFR_DATA_16, SFR_DATA_8, SFR_DATA_0;
 
 static int verbose = 0;
-void print_string(const char *s) { if (verbose) fputs(s, stdout); }
+static int activity_rows, off_messages, reg_reads;
+void print_string(const char *s)
+{
+	if (!strcmp(s, "MCACT ")) activity_rows++;
+	if (!strcmp(s, "IGMP off\n")) off_messages++;
+	if (verbose) fputs(s, stdout);
+}
 void print_byte(uint8_t b) { if (verbose) printf("%02x", b); }
 void print_short(uint16_t v) { if (verbose) printf("%04x", v); }
+void itoa(uint8_t v) { if (verbose) printf("%u", v); }
 void itoa_short(uint16_t v) { if (verbose) printf("%u", v); }
 void write_char(char c) { if (verbose) putchar(c); }
 void print_sfr_data(void) { }
@@ -32,11 +39,24 @@ static uint8_t cap_b[4], cap_c[4];
 static uint32_t lm_act, ipv6_lm_act, protocol_actions;
 static uint8_t mld_engine;
 static uint8_t router_register[4];
+void reg_read(uint16_t reg)
+{
+	static const uint8_t empty[4];
+	const uint8_t *data = reg == RTL837X_IGMP_ROUTER_PORT ? router_register : empty;
+
+	reg_reads++;
+	SFR_DATA_24 = data[0];
+	SFR_DATA_16 = data[1];
+	SFR_DATA_8 = data[2];
+	SFR_DATA_0 = data[3];
+}
 void reg_read_m(uint16_t reg)
 {
-	memset(sfr_data, 0, sizeof(sfr_data));
-	if (reg == RTL837X_IGMP_ROUTER_PORT)
-		memcpy(sfr_data, router_register, sizeof(sfr_data));
+	reg_read(reg);
+	sfr_data[0] = SFR_DATA_24;
+	sfr_data[1] = SFR_DATA_16;
+	sfr_data[2] = SFR_DATA_8;
+	sfr_data[3] = SFR_DATA_0;
 }
 void reg_write_m(uint16_t reg)
 {
@@ -243,10 +263,29 @@ int main(int argc, char **argv)
 		pvid[i] = 1;
 	pvid[4] = 20;
 
+	machine_detected.isRTL8373 = 0;
+	igmp_enable();
+	CHECK(lm_act == LOOKUP_MISS_TRAP_6, "8372: trap unknown IPv4 multicast on its ports");
+	machine_detected.isRTL8373 = 1;
+	igmp_enable();
+
+	/* Check software forwarding separately from the hardware trap action. */
+	build(2, mdns, 0, none);
+	in.ip[9] = 17;
+	memcpy(uip_buf, &in, sizeof(in));
+	CHECK(igmp_packet_handler() == 1, "multicast UDP without a querier: handled");
+	check_forwarded(2, 1, "multicast UDP flooded without a querier");
+
 	build(8, all_hosts, 0x11, none);
 	CHECK(igmp_packet_handler() == 1, "query: handled");
 	check_forwarded(8, 1, "general query");
 	rp = PORT_BIT(8);
+
+	build_tagged(2, 0xa002, grp, 0, none);
+	tin.ip[9] = 17;
+	memcpy(uip_buf, &tin, sizeof(tin));
+	CHECK(igmp_packet_handler() == 1, "tagged multicast UDP with a querier: handled");
+	check_forwarded_tagged(2, "tagged multicast UDP sent only to the querier");
 
 	build(4, v3_reports, IGMP_V3_REPORT, grp);
 	tbl_writes = 0;
@@ -311,9 +350,9 @@ int main(int argc, char **argv)
 	link_up = 0x3ff;
 	lag_members[2] = 0;
 
-	build(8, all_hosts, 0x11, none);
+	build(8, unicast, 0, none);
 	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
-	CHECK(igmp_packet_handler() == 0 && uip_len == sizeof(in), "not IGMP: left to the caller");
+	CHECK(igmp_packet_handler() == 0 && uip_len == sizeof(in), "unicast UDP: left to the caller");
 
 	build_tagged(8, 0xa002, all_hosts, 0x11, none);
 	CHECK(igmp_packet_handler() == 1, "tagged query: handled");
@@ -329,9 +368,9 @@ int main(int argc, char **argv)
 	CHECK(igmp_packet_handler() == 1, "tagged v3 report: handled");
 	check_forwarded_tagged(4, "tagged v3 report");
 
-	build_tagged(8, 0x0002, all_hosts, 0x11, none);
+	build_tagged(8, 0x0002, unicast, 0, none);
 	uip_buf[offsetof(struct wire_out, ip) + 9] = 17;
-	CHECK(igmp_packet_handler() == 0 && uip_len == sizeof(tin), "tagged, not IGMP: left to the caller");
+	CHECK(igmp_packet_handler() == 0 && uip_len == sizeof(tin), "tagged, unicast UDP: left to the caller");
 
 	build_tagged(8, 0x0002, all_hosts, 0x11, none);
 	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE;
@@ -510,11 +549,11 @@ int main(int argc, char **argv)
 	build(2, grp, IGMP_V2_REPORT, grp);
 	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
 	      == HTONS((PMASK_9 & ~PORT_BIT(2))), "igmp on: router ports forgotten, report flooded");
-	CHECK(lm_act == LOOKUP_MISS_FLOOD, "igmp on: unknown multicast flooded while no querier is known");
+	CHECK(lm_act == LOOKUP_MISS_TRAP_9, "igmp on: trap unknown IPv4 multicast without a querier");
 	CHECK(lut == 0, "igmp on: groups not looked up while no querier is known");
 	build(6, all_hosts, IGMP_QUERY, none);
 	igmp_packet_handler();
-	CHECK(lm_act == LOOKUP_MISS_DROP_9, "first query: unknown multicast dropped");
+	CHECK(lm_act == LOOKUP_MISS_TRAP_9, "first query: unknown multicast still trapped");
 	CHECK(lut == 1, "first query: groups looked up");
 	lm_act = 1;
 	build(6, all_hosts, IGMP_QUERY, none);
@@ -526,7 +565,7 @@ int main(int argc, char **argv)
 	link_up &= ~PORT_BIT(6);
 	build(2, grp, IGMP_V2_REPORT, grp);
 	igmp_packet_handler();
-	CHECK(lm_act == LOOKUP_MISS_FLOOD, "last querier port lost its link: unknown multicast flooded again");
+	CHECK(lm_act == LOOKUP_MISS_TRAP_9, "last querier port lost its link: trap remains active");
 	CHECK(lut == 0, "last querier port lost its link: groups not looked up");
 	lut = -1;
 	link_up = 0x3ff;
@@ -553,7 +592,7 @@ int main(int argc, char **argv)
 	stp_state[6] = 1;
 	build(2, grp, IGMP_V2_REPORT, grp);
 	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(6))) && lm_act == LOOKUP_MISS_FLOOD,
+	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(6))) && lm_act == LOOKUP_MISS_TRAP_9,
 	      "querier port blocked by STP: forgotten, report flooded");
 	stp_state[6] = 3;
 	build(2, grp, IGMP_V2_REPORT, grp);
@@ -568,7 +607,7 @@ int main(int argc, char **argv)
 	link_up &= ~PORT_BIT(6);
 	build(2, grp, IGMP_V2_REPORT, grp);
 	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(7)) && lm_act == LOOKUP_MISS_DROP_9, "querier behind a LAG: the other member keeps it");
+	      == HTONS(PORT_BIT(7)) && lm_act == LOOKUP_MISS_TRAP_9, "querier behind a LAG: the other member keeps it");
 	link_up = 0x3ff;
 	lag_members[2] = 0;
 
@@ -596,8 +635,30 @@ int main(int argc, char **argv)
 	mld_set(0);
 	CHECK(!router_register[2] && !router_register[3], "disabling MLD clears hardware static ports");
 	CHECK(protocol_actions == (IGMP_TRAP | MLD_V1_FLOOD | MLD_V2_FLOOD) && !mld_engine &&
-	      lut == 1 && lm_act == LOOKUP_MISS_DROP_9,
+	      lut == 1 && lm_act == LOOKUP_MISS_TRAP_9,
 	      "disabling MLD preserves an active IPv4 querier and lookup");
+
+	build(2, mdns, 0, none);
+	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
+	igmp_packet_handler();
+	igmp_show();
+	CHECK(activity_rows > 0, "enabled: show captured multicast activity");
+
+	igmp_setup();
+	reg_reads = tbl_writes = activity_rows = off_messages = 0;
+	igmp_show();
+	CHECK(off_messages == 1 && !activity_rows, "disabled: show only the off status");
+	CHECK(!reg_reads && !tbl_writes, "disabled: show skips register reads and table commands");
+
+	igmp_enable();
+	activity_rows = 0;
+	igmp_show();
+	CHECK(!activity_rows, "re-enabled: no stale multicast activity");
+	build(2, mdns, 0, none);
+	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
+	igmp_packet_handler();
+	igmp_show();
+	CHECK(activity_rows == 1, "re-enabled: capture fresh activity");
 
 	if (fails) {
 		printf("test_igmp: %d FAILED\n", fails);
