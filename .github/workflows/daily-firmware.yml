@@ -153,5 +153,5 @@ jobs:
           build_date=$(date -u +%Y%m%d)
           tag="daily-$build_date-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "RTLPlayground daily $build_date" --prerelease --latest=false \
+            --title "RTLPlayground daily $build_date" --latest \
             --notes-file "$RUNNER_TEMP/release-notes.md" dist/*
