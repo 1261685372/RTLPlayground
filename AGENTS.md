@@ -12,16 +12,18 @@ At the user’s request, an agent may only:
 - Edit files in the local working copy and run appropriate tests or other checks.
 - Explain findings and changes to the user in the current interaction.
 
+When the user explicitly requests it, an agent may also commit and push the specified changes, trigger repository CI workflows (including daily firmware releases), or publish build artefacts. Each action must stay within the scope of the request.
+
 Agents should stay within the scope of the user’s request and avoid unrelated changes.
 
 ## Prohibited actions
 
-An agent must not use the agent or its tools to communicate with people or publish work through the repository or other external services. In particular, it must not:
+An agent must not use the agent or its tools to communicate with people through the repository or other external services. In particular, it must not:
 
 - Open, create, update, review, or merge pull requests automatically.
 - Create or comment on issues, discussions, reviews, or other content.
 - Automatically send messages, notifications, emails, or other communications on the user’s behalf.
-- Publish, push, or release repository changes or artefacts.
+- Push changes, trigger CI, or publish artefacts without an explicit user request.
 
 The agent may prepare changes locally for the user to inspect. The user remains responsible for any external communication or publication.
 
@@ -31,7 +33,7 @@ The project does not require or desire AI-use disclosures or AI co-author attrib
 
 ## User review and responsibility
 
-The user is responsible for all changes made with AI assistance. Before using or publishing any change, the user must review it, understand what it does, and confirm it is appropriate. Agents should explain changes and flag anything they cannot accurately explain; they must not represent unreviewed changes as understood or approved by the user.
+The user is responsible for all changes made with AI assistance. The user remains responsible for reviewing changes and deciding whether they are appropriate for use or publication. Agents should explain changes and flag anything they cannot accurately explain; they must not represent unreviewed changes as understood or approved by the user.
 
 ## Respect for project boundaries
 
