@@ -123,6 +123,7 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 
 Build-verified board profiles awaiting hardware testing
 
+- [Mercury SE106 (NY214010955)](devices/MERCURY_SE106_NY214010955.md)
 - [Mercury SE106 V2.0](devices/2088500793.md)
 - [Mercury SE106P 1.0.0 R](devices/MERCURY_SE106P.md)
 - [Ruiying RY-5GT-1SX-POE (5GT1SX V1.1)](devices/FG-5GT-1SX_V1.1.md#ry-5gt-1sx-poe)
