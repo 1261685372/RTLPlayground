@@ -289,6 +289,11 @@
     "pcb": "MERCURY_SE106"
   },
   {
+    "machine": "MERCURY_SE106_NY214010955",
+    "friendly_name": "Mercury SE106 NY214010955",
+    "pcb": "MERCURY_SE106_NY214010955"
+  },
+  {
     "machine": "MERCURY_SE106_V2",
     "friendly_name": "Mercury SE106 V2.0",
     "pcb": "2088500793"
