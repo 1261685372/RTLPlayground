@@ -10,8 +10,8 @@ make MACHINE=MOKERLINK_2G04210GSMX
 ```
 
 | Brand | Type | Flash | Comments |
-|-------|------|---------|-----|-------|----------|----------|
-| Mokerlink | 2G04210GSMX | 2 MB (FM25Q16A) |
+|-------|------|---------|-----|
+| Mokerlink | 2G04210GSMX | 2 MB (FM25Q16A) | |
 | Mokerlink | POE-2G04210GSMX | 2 MB (FM25Q16A) | unverified |
 | Hasivo | S600W-4GT-1SX-1XGT(-SE?) | 2 MB (FM25Q16A) | unverified |
 | Hasivo | S600WP-4GT-1SX-1XGT(-SE?) | 2 MB (FM25Q16A) | unverified |
