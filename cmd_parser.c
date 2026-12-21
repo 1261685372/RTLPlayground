@@ -792,8 +792,7 @@ void parse_wol(void)
 		}
 		vlan = atoi_results_short;
 		if (vlan) {
-			vlan_get(vlan);
-			if (!(sfr_data[0] & 0x02)) {
+			if (vlan_get(vlan) || !(sfr_data[0] & 0x02)) {
 				cmd_error("VLAN ");
 				print_short(vlan);
 				print_string(" does not exist\n");
@@ -1026,6 +1025,40 @@ err:
 }
 
 
+static void parse_pvid(void)
+{
+	__xdata uint8_t port, lag;
+	__xdata uint16_t vid, members, ports;
+
+	if (cmd_words_len != 3 || !cmd_parse_port_separator(cmd_words_b[1]) ||
+	    !atoi_short(cmd_words_b[2]) || atoi_results_short > 4094) {
+		cmd_error("pvid <port> <0-4094>\n");
+		return;
+	}
+	port = atoi_results_u8;
+	vid = atoi_results_short;
+	if (vid) {
+		if (vlan_get(vid)) {
+			cmd_error("VLAN table read timed out\n");
+			err_status = ERR_VLAN_TIMEOUT;
+			return;
+		}
+		if (!(sfr_data[0] & 2)) {
+			cmd_error("PVID VLAN does not exist\n");
+			return;
+		}
+		members = ((sfr_data[2] & 3) << 8) | sfr_data[3];
+		lag = port_lag_of(port);
+		ports = lag == PORT_LAG_NONE ? (uint16_t)1 << port : port_lag_members_get(lag);
+		if ((members & ports) != ports) {
+			cmd_error("PVID requires VLAN membership\n");
+			return;
+		}
+	}
+	port_pvid_set(port, vid);
+}
+
+
 void parse_vlan(void)
 {
 	vlan_settings.vlan = 0;
@@ -1068,36 +1101,18 @@ void parse_vlan(void)
 			goto err;
 
 		if (cmd_words_len == 3 && cmd_compare(2, "d")) {
-			vlan_delete(vlan_settings.vlan);
+			if (!vlan_delete(vlan_settings.vlan)) {
+				cmd_error("VLAN table delete timed out\n");
+				err_status = ERR_VLAN_TIMEOUT;
+				return;
+			}
 			igmp_static_router_set(vlan_settings.vlan, 0);
 			return;
 		}
 
 		uint8_t w = 2;
-		uint8_t pos = cmd_words_b[w];
-		if (cmd_words_len > w && isletter(cmd_buffer[pos])) {
-			uint8_t i = 0;
-			while (!cmd_is_space_or_nul(pos + i))
-				i++;
-			if (vlan_ptr + i > (VLAN_NAMES_SIZE - 5)) {
-				print_string("VLAN name table full, name ignored\n");
-			} else {
-				vlan_name_remove(vlan_settings.vlan);
-				__xdata uint8_t *vlan_str = &vlan_names[vlan_ptr];
-				*vlan_str++ = hex[(vlan_settings.vlan >> 8) & 0xf];
-				*vlan_str++ = hex[(vlan_settings.vlan >> 4) & 0xf] ;
-				*vlan_str++ = hex[vlan_settings.vlan & 0xf];
-				while(!cmd_is_space_or_nul(pos)) {
-					uint8_t c = name_char(cmd_buffer[pos++]);
-					write_char(c);
-					*vlan_str++ = c;
-				}
-				*vlan_str++ = ' '; *vlan_str = NUL;
-				vlan_ptr = vlan_str - vlan_names;
-				print_string("<\n");
-			}
+		if (cmd_words_len > 2 && isletter(cmd_buffer[cmd_words_b[2]]))
 			w++;
-		}
 
 		uint8_t ret;
 		uint8_t idx;
@@ -1119,7 +1134,34 @@ void parse_vlan(void)
 			if (!cmd_is_space_or_nul(idx))
 				goto err;
 		}
-		vlan_create();
+		if (!vlan_create()) {
+			cmd_error("VLAN table write timed out\n");
+			err_status = ERR_VLAN_TIMEOUT;
+			return;
+		}
+		if (cmd_words_len > 2 && isletter(cmd_buffer[cmd_words_b[2]])) {
+			uint8_t pos = cmd_words_b[2];
+			uint8_t i = 0;
+			while (!cmd_is_space_or_nul(pos + i))
+				i++;
+			if (vlan_ptr + i > (VLAN_NAMES_SIZE - 5)) {
+				print_string("VLAN name table full, name ignored\n");
+			} else {
+				vlan_name_remove(vlan_settings.vlan);
+				__xdata uint8_t *vlan_str = &vlan_names[vlan_ptr];
+				*vlan_str++ = hex[(vlan_settings.vlan >> 8) & 0xf];
+				*vlan_str++ = hex[(vlan_settings.vlan >> 4) & 0xf] ;
+				*vlan_str++ = hex[vlan_settings.vlan & 0xf];
+				while(!cmd_is_space_or_nul(pos)) {
+					uint8_t c = name_char(cmd_buffer[pos++]);
+					write_char(c);
+					*vlan_str++ = c;
+				}
+				*vlan_str++ = ' '; *vlan_str = NUL;
+				vlan_ptr = vlan_str - vlan_names;
+				print_string("<\n");
+			}
+		}
 	} else if (cmd_compare(1, "show")) {
 		vlan_dump();
 	} else {
@@ -2702,12 +2744,7 @@ void cmd_parser(void) __banked
 			else
 				cmd_error("lacp (show | off); a group starts LACP with: lag <1-4> lacp <port>...\n");
 		} else if (cmd_compare(0, "pvid")) {
-			if (cmd_words_len == 3 && cmd_parse_port_separator(cmd_words_b[1]) != 0
-			    && atoi_short(cmd_words_b[2]) && atoi_results_short <= 4094)
-				port_pvid_set(atoi_results_u8, atoi_results_short);
-			else {
-				cmd_error("pvid <port> <0-4094>\n");
-			}
+			parse_pvid();
 		} else if (cmd_compare(0, "vlan")) {
 			parse_vlan();
 		} else if (cmd_compare(0, "isolate")) {
@@ -2937,6 +2974,8 @@ void execute_commands(__xdata uint8_t *p) __banked {
 				if (err_status != ERR_OK)
 					return;
 				cmd_parser();
+				if (err_status == ERR_VLAN_TIMEOUT)
+					return;
 				if (failed == ERR_OK)
 					failed = err_status;
 			}

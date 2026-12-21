@@ -94,6 +94,30 @@ static void t_vlan(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_vlan_unavailable(void)
+{
+	hw_reset(); out_reset();
+	send_vlan(10);
+	CHECK(!memcmp(outbuf, "HTTP/1.1 404 Not Found", sizeof("HTTP/1.1 404 Not Found") - 1), "an absent VLAN reports 404");
+
+	unsigned long writes = hw_writes;
+	hw_reg_set(RTL837X_TBL_CTRL, TBL_EXECUTE);
+	out_reset();
+	send_vlan(10);
+	CHECK(!memcmp(outbuf, "HTTP/1.1 503 Service Unavailable", sizeof("HTTP/1.1 503 Service Unavailable") - 1), "a busy VLAN table reports 503");
+	CHECK(hw_writes == writes, "no new table operation is issued while the table is busy");
+
+	out_reset();
+	send_vlanlist();
+	CHECK(!memcmp(outbuf, "HTTP/1.1 503 Service Unavailable", sizeof("HTTP/1.1 503 Service Unavailable") - 1) && !has("\"vlan\":"), "a failed VLAN scan discards partial JSON");
+
+	hw_reg_set(RTL837X_TBL_CTRL, 0);
+	make_vlan(10, 1, 0);
+	out_reset();
+	send_vlan(10);
+	CHECK(!memcmp(outbuf, "HTTP/1.1 200 OK", sizeof("HTTP/1.1 200 OK") - 1) && balanced(), "subsequent reads recover when the table is ready");
+}
+
 static void t_vlanlist(void)
 {
 	printf("[test] /vlanlist.json lists the VLANs that exist\n");
@@ -367,6 +391,7 @@ int main(void)
 {
 	printf("== httpd/page_impl.c JSON tests ==\n");
 	t_vlan();
+	t_vlan_unavailable();
 	t_vlanlist();
 	t_l2();
 	t_l2_delete_protection();

@@ -38,6 +38,17 @@ static void wait_table_ready(void)
 	} while (SFR_DATA_0 & TBL_EXECUTE);
 }
 
+/* A stalled VLAN operation must return to the management loop. */
+static bool vlan_table_ready(void)
+{
+	for (uint16_t polls = 0; polls < 1024; polls++) {
+		reg_read(RTL837X_TBL_CTRL);
+		if (!(SFR_DATA_0 & TBL_EXECUTE))
+			return true;
+	}
+	return false;
+}
+
 void port_mirror_set(uint8_t port, __xdata uint16_t rx_pmask, __xdata uint16_t tx_pmask) __banked
 {
 	print_string("Mirroring port: "); print_byte(port); print_string(" with rx-mask: ");
@@ -133,14 +144,17 @@ uint16_t port_pvid_get(uint8_t port) __banked
 }
 
 
-void vlan_delete(uint16_t vlan) __banked
+bool vlan_delete(uint16_t vlan) __banked
 {
-	if (!vlan || vlan >= 0xfff)
-		return;
+	if (!vlan || vlan >= 0xfff || !vlan_table_ready())
+		return false;
 
-	vlan_name_remove(vlan);
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0, 0, 0, 0);
 	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+	if (!vlan_table_ready())
+		return false;
+	vlan_name_remove(vlan);
+	return true;
 }
 
 
@@ -186,9 +200,13 @@ int8_t vlan_get(uint16_t vlan) __banked
 	if (vlan >= 0xfff) // VLAN 4095 is special
 		return -1;
 
+	if (!vlan_table_ready())
+		return -2;
+
 	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_EXECUTE);
 
-	wait_table_ready();
+	if (!vlan_table_ready())
+		return -2;
 
 	reg_read_m(RTL837x_L2_DATA_OUT_A);
 
@@ -217,11 +235,11 @@ __xdata uint16_t vlan_name(uint16_t vlan) __banked
  * The arguments are passed in global structure vlan_settings
  * A member that is not tagged, is untagged
  */
-void vlan_create(void) __banked
+bool vlan_create(void) __banked
 {
 	if (!vlan_settings.vlan || vlan_settings.vlan >= 0xfff) {
 		print_string("\nInvalid VLAN: "); print_short(vlan_settings.vlan); write_char('\n');
-		return;
+		return false;
 	}
 
 	// For now, the CPU-port is always a tagged member:
@@ -240,11 +258,14 @@ void vlan_create(void) __banked
 		vlan_settings.tagged &= 0x3f8;
 	}
 
-	// Initialize VLAN table with VLAN 1
+	if (!vlan_table_ready())
+		return false;
+
+	// Write the requested VLAN
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0x02, (a >> 6) & 0x0f, (a << 2) | (vlan_settings.members >> 8), vlan_settings.members);
 	REG_WRITE(RTL837X_TBL_CTRL, vlan_settings.vlan >> 8, vlan_settings.vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
 
-	wait_table_ready();
+	return vlan_table_ready();
 
 }
 

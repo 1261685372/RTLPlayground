@@ -350,11 +350,24 @@ void send_basic_info(void)
 	str_code_to_html("]}");
 }
 
+static void vlan_table_unavailable(void)
+{
+	slen = strtox(outbuf, "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n"
+			     "Content-Type: text/plain\r\n\r\nVLAN table read timed out\n");
+}
+
 void send_vlan(uint16_t vlan)
 {
+	if (vlan_get(vlan)) {
+		vlan_table_unavailable();
+		return;
+	}
+	if (!(sfr_data[0] & 0x02)) {
+		slen = strtox(outbuf, "HTTP/1.1 404 Not Found\r\nConnection: close\r\n"
+				     "Content-Type: text/plain\r\n\r\nVLAN does not exist\n");
+		return;
+	}
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
-	dbg_string("sending VLAN\n");
-	vlan_get(vlan);
 	str_code_to_html("{" JSONQUOTE("untagged_members") ":[");
 
 	uint32_t m = ((uint32_t)sfr_data[0] << 24) |
@@ -1269,7 +1282,10 @@ void send_vlanlist(void)
 	str_code_to_html("," JSONQUOTE("vlan") ":[");
 
 	for (i = 1; i < 4095; i++) {
-		vlan_get(i);
+		if (vlan_get(i)) {
+			vlan_table_unavailable();
+			return;
+		}
 		if (!(sfr_data[0] & 0x02)) /* bit 1: VLAN table entry valid */
 			continue;
 
