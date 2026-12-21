@@ -497,7 +497,7 @@ static void configuration_export_requires_authentication(void)
 
 	session_start(MSS_FULL);
 	strcpy(session_id, "0123456789ab");
-	last_session_use[0] = fake_now;
+	last_session_use[0] = second_counter;
 	client_send(TCP_ACK | TCP_PSH, authenticated, sizeof(authenticated) - 1);
 	CHECK(stream_contains("Cache-Control: no-store\r\n") &&
 	      stream_contains("snmp manager 192.0.2.0/24\n") &&
